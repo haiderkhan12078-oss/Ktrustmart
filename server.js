@@ -6,7 +6,7 @@ const loadEnv=f=>{try{fs.readFileSync(f,'utf8').split(/\r?\n/).forEach(l=>{const
 loadEnv(path.join(__dirname,'.env'));
 // Your data (admin account, products, orders, photos) lives OUTSIDE the app folder, so updating the app never touches it.
 const ROOT=__dirname,HOMED=path.join(os.homedir(),'K-Trust-Mart-Data'),OLDD=path.join(ROOT,'data');
-const DATA=process.env.DATA_DIR||(fs.existsSync(OLDD)&&!fs.existsSync(HOMED)?OLDD:HOMED),PUB=path.join(ROOT,'public'),PORT=+process.env.PORT||3000;
+const DATA=process.env.DATA_DIR||(process.env.VERCEL?path.join('/tmp','K-Trust-Mart-Data'):(fs.existsSync(OLDD)&&!fs.existsSync(HOMED)?OLDD:HOMED)),PUB=path.join(ROOT,'public'),PORT=+process.env.PORT||3000;
 loadEnv(path.join(DATA,'.env'));
 if(fs.existsSync(OLDD)&&fs.existsSync(HOMED)&&DATA!==OLDD)console.log('\nWARNING: two data folders exist. The server uses:  '+DATA+'\n         It is IGNORING:           '+OLDD+'  (changes made there have no effect)\n');
 const SITE=(process.env.SITE_URL||'').replace(/\/+$/,''),SECURE=process.env.FORCE_SECURE==='1',TRUST=process.env.TRUST_PROXY==='1';
@@ -224,6 +224,7 @@ const srv=http.createServer(async(req,res)=>{try{res._sec=isHttps(req);const u=n
  if(route===''||SEO[route]||VIEWS.includes(route)){const h=variant(route,o);return send(res,200,req.method==='HEAD'?'':h,MIME['.html'],{'Cache-Control':'no-cache',...(PRIV.includes(route)?{'X-Robots-Tag':'noindex, nofollow'}:{})})}
  send(res,404,'<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page not found | K Trust Mart</title><body style="font-family:system-ui;text-align:center;padding:60px"><h1>Page not found</h1><p><a href="/">Go to the home page</a></p>',MIME['.html'])
 }catch(e){const s=e.status||500;if(s===500)console.log('Error:',e.message);try{json(res,s,{error:s===500?'Server error':e.message})}catch(x){}}});
+module.exports=(req,res)=>srv.emit('request',req,res);
 if(require.main===module)srv.listen(PORT,process.env.HOST||'0.0.0.0',()=>{const mail=mailOn();
  console.log('\n==============================================\n K Trust Mart is running:  http://localhost:'+PORT+(SITE?'   ('+SITE+')':'')+'\n Admin login:              http://localhost:'+PORT+'/admin\n Your data folder:         '+DATA+'\n   (keep it safe; updating the app never touches it)\n Owner account:           '+(ADM?'ready ('+ADM.email+')':'NOT CREATED YET')+'\n Password-reset email:     '+(mail?'configured':'not configured (see README step 3)')+'\n==============================================');
  if(!ADM)console.log('\n >>> FIRST TIME: open  http://localhost:'+PORT+'/admin  and create your owner account.\n >>> Your SETUP CODE is:  '+SETUP+'\n >>> (On THIS computer, http://localhost:'+PORT+'/admin needs NO code. The code is needed only when you open the store from the internet.)\n')});
