@@ -1,0 +1,282 @@
+[
+ {
+  "id": "s0",
+  "doc": {
+   "name": "Glass Storage Jars Set",
+   "desc": "Clear glass jars for pantry storage.",
+   "price": 1800,
+   "sale": 900,
+   "cat": "Kitchen Accessories",
+   "stock": 20,
+   "sku": "SMP-1",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1543352632-fea6d4f83e78"
+   ],
+   "section": "trend",
+   "sample": true,
+   "at": 1797582993543
+  }
+ },
+ {
+  "id": "s1",
+  "doc": {
+   "name": "Cast Iron Cooking Pot",
+   "desc": "Heavy pot with lid for slow cooking.",
+   "price": 4200,
+   "sale": 3360,
+   "cat": "Kitchen Accessories",
+   "stock": 20,
+   "sku": "SMP-2",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1766746842414-e7a999ca83ce"
+   ],
+   "section": "trend",
+   "sample": true,
+   "at": 1797582992543
+  }
+ },
+ {
+  "id": "s2",
+  "doc": {
+   "name": "Non-stick Frying Pan",
+   "desc": "Everyday pan for quick meals.",
+   "price": 2200,
+   "sale": 1650,
+   "cat": "Kitchen Accessories",
+   "stock": 20,
+   "sku": "SMP-3",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1601794244976-96676c187182"
+   ],
+   "section": "trend",
+   "sample": true,
+   "at": 1797582991543
+  }
+ },
+ {
+  "id": "s3",
+  "doc": {
+   "name": "Red Casserole Pot",
+   "desc": "Colourful pot for family cooking.",
+   "price": 3800,
+   "sale": 1900,
+   "cat": "Kitchen Accessories",
+   "stock": 20,
+   "sku": "SMP-4",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1695088224170-8d8670a19a16"
+   ],
+   "section": "best",
+   "sample": true,
+   "at": 1797582990543
+  }
+ },
+ {
+  "id": "s4",
+  "doc": {
+   "name": "Food Container Set",
+   "desc": "Stackable containers for leftovers.",
+   "price": 1500,
+   "sale": 0,
+   "cat": "Kitchen Accessories",
+   "stock": 20,
+   "sku": "SMP-5",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1595440431225-1c25fd023f71"
+   ],
+   "section": "best",
+   "sample": true,
+   "at": 1797582989543
+  }
+ },
+ {
+  "id": "s5",
+  "doc": {
+   "name": "Blue Cooking Pot",
+   "desc": "Large pot with lid.",
+   "price": 3100,
+   "sale": 2480,
+   "cat": "Kitchen Accessories",
+   "stock": 20,
+   "sku": "SMP-6",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1556910148-3adb7f0c665a"
+   ],
+   "section": "trend",
+   "sample": true,
+   "at": 1797582988543
+  }
+ },
+ {
+  "id": "s6",
+  "doc": {
+   "name": "Pantry Basket Set",
+   "desc": "Woven baskets to organise shelves.",
+   "price": 2600,
+   "sale": 1560,
+   "cat": "Storage & Organization",
+   "stock": 20,
+   "sku": "SMP-7",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1786398018370-079064d79d84"
+   ],
+   "section": "offer",
+   "sample": true,
+   "at": 1797582987543
+  }
+ },
+ {
+  "id": "s7",
+  "doc": {
+   "name": "Spice Jar Set",
+   "desc": "Small jars for spices and herbs.",
+   "price": 1400,
+   "sale": 700,
+   "cat": "Storage & Organization",
+   "stock": 20,
+   "sku": "SMP-8",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1621318551436-68573392fd5c"
+   ],
+   "section": "best",
+   "sample": true,
+   "at": 1797582986543
+  }
+ },
+ {
+  "id": "s8",
+  "doc": {
+   "name": "Soft Cushion",
+   "desc": "Comfortable cushion for bed or sofa.",
+   "price": 950,
+   "sale": 760,
+   "cat": "Bedroom Essentials",
+   "stock": 20,
+   "sku": "SMP-9",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1615222599276-3d8149bc51ed"
+   ],
+   "section": "trend",
+   "sample": true,
+   "at": 1797582985543
+  }
+ },
+ {
+  "id": "s9",
+  "doc": {
+   "name": "Table Lamp",
+   "desc": "Warm lamp for bedside or living room.",
+   "price": 2400,
+   "sale": 1200,
+   "cat": "Home & Living",
+   "stock": 20,
+   "sku": "SMP-10",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1618941027499-790b098c04b3"
+   ],
+   "section": "trend",
+   "sample": true,
+   "at": 1797582984543
+  }
+ },
+ {
+  "id": "s10",
+  "doc": {
+   "name": "Cotton Towel Set",
+   "desc": "Soft cotton towels in a set.",
+   "price": 1400,
+   "sale": 0,
+   "cat": "Bathroom Essentials",
+   "stock": 20,
+   "sku": "SMP-11",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1527986654082-0b5b3fef2632"
+   ],
+   "section": "best",
+   "sample": true,
+   "at": 1797582983543
+  }
+ },
+ {
+  "id": "s11",
+  "doc": {
+   "name": "Rolled White Towels",
+   "desc": "Six white towels, spa style.",
+   "price": 2200,
+   "sale": 1100,
+   "cat": "Bathroom Essentials",
+   "stock": 20,
+   "sku": "SMP-12",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1787168295699-03aed18d17d4"
+   ],
+   "section": "offer",
+   "sample": true,
+   "at": 1797582982543
+  }
+ },
+ {
+  "id": "s12",
+  "doc": {
+   "name": "Bath Towel",
+   "desc": "Large absorbent bath towel.",
+   "price": 900,
+   "sale": 720,
+   "cat": "Bathroom Essentials",
+   "stock": 20,
+   "sku": "SMP-13",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1616663717839-2fea42e1a1f6"
+   ],
+   "section": "offer",
+   "sample": true,
+   "at": 1797582981543
+  }
+ },
+ {
+  "id": "s13",
+  "doc": {
+   "name": "Eco Cleaning Gel",
+   "desc": "Everyday cleaning gel bottle.",
+   "price": 650,
+   "sale": 0,
+   "cat": "Cleaning Supplies",
+   "stock": 20,
+   "sku": "SMP-14",
+   "variants": "",
+   "specs": "",
+   "images": [
+    "1642505172169-b2041b39a57e"
+   ],
+   "section": "",
+   "sample": true,
+   "at": 1797582980543
+  }
+ }
+]

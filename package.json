@@ -1,0 +1,1 @@
+{"name":"k-trust-mart","version":"1.0.0","private":true,"description":"K Trust Mart secure store server","scripts":{"start":"node server.js","setup":"node server.js setup"},"engines":{"node":">=18"}}
