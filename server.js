@@ -89,7 +89,7 @@ setInterval(()=>{const n=Date.now();for(const[k,s]of SESS)if(s.exp<n||s.last+72e
   if(includeUploads){
    const dir=path.join(DATA,'uploads');
    for(const name of fs.readdirSync(dir)){
-    if(!/^[a-f0-9]{24}\\.(jpg|png|webp)$/.test(name))continue;
+    if(!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(name))continue;
     await blobPut(BLOB_PREFIX+'/uploads/'+name,fs.readFileSync(path.join(dir,name)),{access:'private',allowOverwrite:true,addRandomSuffix:false});
    }
   }
@@ -264,7 +264,7 @@ async function api(req,res,u,c){const m=req.method,r=u.pathname,ip=ipOf(req);if(
 const srv=http.createServer(async(req,res)=>{try{res._sec=isHttps(req);const u=new URL(req.url,'http://x'),p=u.pathname.replace(/\/+$/,'')||'/';
  if(p.startsWith('/api/'))return await runWithBlobState(req,()=>api(req,res,u,ctxOf(req,res)));
  if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'Method not allowed','text/plain');
- const up=/^\\/uploads\\/([a-f0-9]{24}\\.(jpg|png|webp))$/.exec(p);if(up){const f=path.join(DATA,'uploads',up[1]);if(!fs.existsSync(f)&&blobGet&&process.env.BLOB_READ_WRITE_TOKEN){const item=await blobGet(BLOB_PREFIX+'/uploads/'+up[1],{access:'private'});if(item&&item.statusCode===200)fs.writeFileSync(f,Buffer.from(await new Response(item.stream).arrayBuffer()),{mode:0o600})}if(!fs.existsSync(f))return send(res,404,'Not found','text/plain');hdr(res,{'Content-Type':MIME['.'+up[2]],'Cache-Control':'public, max-age=31536000, immutable'});return res.end(fs.readFileSync(f))}
+ const up=/^\/uploads\/([a-f0-9]{24}\.(jpg|png|webp))$/.exec(p);if(up){const f=path.join(DATA,'uploads',up[1]);if(!fs.existsSync(f)&&blobGet&&process.env.BLOB_READ_WRITE_TOKEN){const item=await blobGet(BLOB_PREFIX+'/uploads/'+up[1],{access:'private'});if(item&&item.statusCode===200)fs.writeFileSync(f,Buffer.from(await new Response(item.stream).arrayBuffer()),{mode:0o600})}if(!fs.existsSync(f))return send(res,404,'Not found','text/plain');hdr(res,{'Content-Type':MIME['.'+up[2]],'Cache-Control':'public, max-age=31536000, immutable'});return res.end(fs.readFileSync(f))}
  const o=origin(req);
  if(p==='/robots.txt')return send(res,200,'User-agent: *\nAllow: /\n'+PRIV.map(x=>'Disallow: /'+x).join('\n')+'\nDisallow: /api/\n\nSitemap: '+o+'/sitemap.xml\n','text/plain; charset=utf-8',{'Cache-Control':'public, max-age=3600'});
  if(p==='/sitemap.xml')return send(res,200,'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+['',...Object.keys(SEO).filter(x=>x)].map(x=>`  <url><loc>${o}/${x}</loc><changefreq>weekly</changefreq><priority>${x?'0.8':'1.0'}</priority></url>`).join('\n')+'\n</urlset>\n','application/xml',{'Cache-Control':'public, max-age=3600'});
