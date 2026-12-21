@@ -2,7 +2,6 @@
 // K Trust Mart - secure store server (no npm packages needed, Node 18+)
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),tls=require('tls'),readline=require('readline');
 const os=require('os');
-const {get:blobGet,put:blobPut}=process.env.BLOB_READ_WRITE_TOKEN?require('@vercel/blob'):{};
 const loadEnv=f=>{try{fs.readFileSync(f,'utf8').split(/\r?\n/).forEach(l=>{const m=l.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);if(m&&!(m[1] in process.env))process.env[m[1]]=m[2].replace(/^["']|["']$/g,'')})}catch(e){}};
 loadEnv(path.join(__dirname,'.env'));
 // Your data (admin account, products, orders, photos) lives OUTSIDE the app folder, so updating the app never touches it.
@@ -14,14 +13,14 @@ const SITE=(process.env.SITE_URL||'').replace(/\/+$/,''),SECURE=process.env.FORC
 const isHttps=req=>!!(req.socket.encrypted||(TRUST&&req.headers['x-forwarded-proto']==='https')||SECURE);
 fs.mkdirSync(path.join(DATA,'uploads'),{recursive:true});
 const rd=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){return d}},wr=(f,o,m)=>{const t=f+'.tmp';fs.writeFileSync(t,JSON.stringify(o),{mode:m||0o600});fs.renameSync(t,f)};
-const SF=path.join(DATA,'secret.key');if(!fs.existsSync(SF))fs.writeFileSync(SF,crypto.randomBytes(32).toString('hex'),{mode:0o600});let SECRET=fs.readFileSync(SF,'utf8');
+const SF=path.join(DATA,'secret.key');if(!fs.existsSync(SF))fs.writeFileSync(SF,crypto.randomBytes(32).toString('hex'),{mode:0o600});const SECRET=fs.readFileSync(SF,'utf8');
 const SESF=path.join(DATA,'sessions.json'),MAILF=path.join(DATA,'mail.json');
 // Email settings: the file saved from Admin > Settings wins over .env values
 const mailCfg=()=>{const f=rd(MAILF,{})||{},E=process.env;return{host:f.host||E.SMTP_HOST||'',port:+(f.port||E.SMTP_PORT)||465,user:f.user||E.SMTP_USER||'',pass:f.pass||E.SMTP_PASS||'',from:f.from||E.MAIL_FROM||f.user||E.SMTP_USER||''}},mailOn=()=>{const m=mailCfg();return!!(m.host&&m.user&&m.pass)};
 // ---------- database (JSON file, written atomically) ----------
 const DBF=path.join(DATA,'db.json');let DB=rd(DBF,null);
 if(!DB){DB={docs:{},v:1};const seed=rd(path.join(ROOT,'seed-products.json'),[]);seed.forEach(p=>{DB.docs['products/'+p.id]=p.doc});DB.docs['config/cats']={list:['Kitchen Accessories','Bedroom Essentials','Bathroom Essentials','Storage & Organization','Home & Living','Cleaning Supplies']};if(DB.docs['products/s1'])DB.docs['config/flash']={id:'s1',price:2800,end:Date.now()+1728e5};wr(DBF,DB)}
-let tmr;const save=()=>{DB.v++;clearTimeout(tmr);wr(DBF,DB)};
+let tmr;const save=()=>{DB.v++;clearTimeout(tmr);tmr=setTimeout(()=>wr(DBF,DB),150)};
 ['SIGINT','SIGTERM'].forEach(s=>process.on(s,()=>{clearTimeout(tmr);wr(DBF,DB);process.exit(0)}));
 // ---------- admin accounts (separate file, never served by the API) ----------
 const AF=path.join(DATA,'admin.json');let ADM=rd(AF,null);
@@ -58,60 +57,6 @@ let SETUP='';if(!ADM){const sc=String(process.env.SETUP_CODE||'').trim().toUpper
 const SESS=new Map(Object.entries(rd(SESF,{})||{}).filter(([k,x])=>x&&x.exp>Date.now()&&x.last+72e5>Date.now())),hits=new Map(),fails=new Map();let gfails=[];
 const saveSess=()=>{try{const o={};for(const[k,x]of SESS)if(x.exp>Date.now())o[k]=x;wr(SESF,o)}catch(e){}};
 setInterval(()=>{const n=Date.now();for(const[k,s]of SESS)if(s.exp<n||s.last+72e5<n)SESS.delete(k);for(const[k,a]of hits){const f=a.filter(t=>t>n-36e5);f.length?hits.set(k,f):hits.delete(k)}if(SESS.size)saveSess()},60000).unref();
-
- // ---------- durable private Vercel Blob state ----------
- const BLOB_PREFIX='ktrustmart/state';
- let blobQueue=Promise.resolve();
- async function blobReadToFile(name){
-  const item=await blobGet(BLOB_PREFIX+'/'+name,{access:'private'});
-  if(!item||item.statusCode!==200)return false;
-  fs.writeFileSync(path.join(DATA,name),Buffer.from(await new Response(item.stream).arrayBuffer()),{mode:0o600});
-  return true;
- }
- async function hydrateBlobState(){
-  if(!blobGet||!process.env.BLOB_READ_WRITE_TOKEN)return;
-  for(const name of ['secret.key','db.json','admin.json','sessions.json','mail.json']){
-   try{await blobReadToFile(name)}catch(e){if(e.statusCode!==404&&e.status!==404)throw e}
-  }
-  if(fs.existsSync(SF))SECRET=fs.readFileSync(SF,'utf8');
-  if(fs.existsSync(AF)){const saved=rd(AF,null);if(saved&&saved.salt&&saved.hash&&okMail(saved.email))ADM=saved}
-  if(fs.existsSync(DBF)){const saved=rd(DBF,null);if(saved&&saved.docs)DB=saved}
-  SESS.clear();
-  for(const [k,v] of Object.entries(rd(SESF,{})||{}))if(v&&v.exp>Date.now()&&v.last+72e5>Date.now())SESS.set(k,v);
- }
- async function persistBlobFile(name){
-  const file=path.join(DATA,name);if(!fs.existsSync(file))return;
-  await blobPut(BLOB_PREFIX+'/'+name,fs.readFileSync(file),{access:'private',allowOverwrite:true,addRandomSuffix:false});
- }
- async function persistBlobState(includeUploads=false){
-  if(!blobPut||!process.env.BLOB_READ_WRITE_TOKEN)return;
-  for(const name of ['secret.key','db.json','admin.json','sessions.json','mail.json'])await persistBlobFile(name);
-  if(includeUploads){
-   const dir=path.join(DATA,'uploads');
-   for(const name of fs.readdirSync(dir)){
-    if(!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(name))continue;
-    await blobPut(BLOB_PREFIX+'/uploads/'+name,fs.readFileSync(path.join(dir,name)),{access:'private',allowOverwrite:true,addRandomSuffix:false});
-   }
-  }
- }
- async function runWithBlobState(req,res,fn){
-  let release;const previous=blobQueue;blobQueue=new Promise(resolve=>{release=resolve});
-  await previous;
-  const originalEnd=res.end;let endArgs=null;
-  // Hold the HTTP response until private storage confirms the write. This prevents
-  // the browser's immediate refresh from reading an older Blob snapshot.
-  res.end=function(...args){if(!endArgs)endArgs=args;return res};
-  try{
-   await hydrateBlobState();
-   const result=await fn();
-   await persistBlobState(req.url.startsWith('/api/upload')&&req.method==='POST');
-   res.end=originalEnd;
-   if(endArgs)originalEnd.apply(res,endArgs);
-   return result;
-  }catch(e){res.end=originalEnd;throw e}
-  finally{release()}
- }
-
 const rl=(k,max,ms)=>{const n=Date.now(),a=(hits.get(k)||[]).filter(t=>t>n-ms);if(a.length>=max){hits.set(k,a);return false}a.push(n);hits.set(k,a);return true};
 const ipOf=req=>TRUST?String(req.headers['x-forwarded-for']||'').split(',')[0].trim()||req.socket.remoteAddress:req.socket.remoteAddress;
 const LOOP=new Set(['127.0.0.1','::1','::ffff:127.0.0.1']);
@@ -122,10 +67,7 @@ const sign=v=>crypto.createHmac('sha256',SECRET).update(v).digest('hex').slice(0
 const setC=(res,k,v,o={})=>{(res._c=res._c||[]).push(`${k}=${encodeURIComponent(v)}; Path=/; HttpOnly; SameSite=${o.ss||'Lax'}${o.age!==undefined?'; Max-Age='+o.age:''}${res._sec?'; Secure':''}`)};
 function ctxOf(req,res){const c=parseC(req.headers.cookie);let vid=null;if(c.kt_vid){const[i,s]=c.kt_vid.split('.');if(/^[a-f0-9]{32}$/.test(i||'')&&s===sign(i))vid=i}
  if(!vid){vid=crypto.randomBytes(16).toString('hex');setC(res,'kt_vid',vid+'.'+sign(vid),{age:31536000})}
- let role='visitor',perms=[],name='';const token=c.kt_adm;let session=token&&SESS.get(token);
- if(session&&session.exp>Date.now()&&session.last+72e5>Date.now()){session.last=Date.now();role=session.role;perms=Array.isArray(session.perms)?session.perms:[];name=session.name||''}
- else if(token){const dot=token.lastIndexOf('.');if(dot>0){const payload=token.slice(0,dot),sig=token.slice(dot+1);if(sig===sign(payload)){try{const v=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));if(v&&v.exp>Date.now()&&v.iat<Date.now()+60000&&(v.role==='admin'||v.role==='staff')&&Array.isArray(v.perms)){role=v.role;perms=v.perms.filter(x=>['dash','orders','slips','products','site','deal','reviews'].includes(x));name=String(v.name||'').slice(0,80)}}catch(e){}}}}
- return{vid,role,perms,name,tok:token}}
+ let role='visitor',perms=[],name='';const s=c.kt_adm&&SESS.get(c.kt_adm);if(s&&s.exp>Date.now()&&s.last+72e5>Date.now()){s.last=Date.now();role=s.role;perms=s.perms;name=s.name}return{vid,role,perms,name,tok:c.kt_adm}}
 const has=(c,k)=>c.role==='admin'||c.perms.includes(k);
 // ---------- helpers ----------
 const bad=(m,s)=>Object.assign(new Error(m),{status:s||400});
@@ -218,7 +160,7 @@ function loadSrc(){SRC=fs.readFileSync(path.join(PUB,'index.html'),'utf8');const
 loadSrc();
 const origin=req=>SITE||((isHttps(req)||(TRUST&&req.headers['x-forwarded-proto']==='https')?'https':'http')+'://'+(req.headers.host||'localhost'));
 // ---------- API ----------
-const startSession=(res,c,who)=>{if(c.tok)SESS.delete(c.tok);const now=Date.now(),payload=Buffer.from(JSON.stringify({role:who.role,perms:Array.isArray(who.perms)?who.perms:[],name:String(who.name||'').slice(0,80),iat:now,exp:now+288e5,nonce:crypto.randomBytes(12).toString('hex')})).toString('base64url'),tok=payload+'.'+sign(payload);setC(res,'kt_adm',tok,{ss:'Strict',age:28800})};
+const startSession=(res,c,who)=>{if(c.tok)SESS.delete(c.tok);const tok=crypto.randomBytes(32).toString('hex');SESS.set(tok,{...who,exp:Date.now()+288e5,last:Date.now()});saveSess();setC(res,'kt_adm',tok,{ss:'Strict'})};
 async function api(req,res,u,c){const m=req.method,r=u.pathname,ip=ipOf(req);if(!ADM&&fs.existsSync(AF)){ADM=rd(AF,null);if(ADM)SETUP=''}
  if(!rl('a:'+ip,900,60000))throw bad('Too many requests',429);
  if(m!=='GET'){if(req.headers['x-kt']!=='1')throw bad('Forbidden',403);const o=req.headers.origin;if(o){let h;try{h=new URL(o).host}catch(e){h=''}if(h!==req.headers.host)throw bad('Forbidden',403)}if(!rl('w:'+ip,180,60000))throw bad('Too many requests',429)}
@@ -272,9 +214,9 @@ async function api(req,res,u,c){const m=req.method,r=u.pathname,ip=ipOf(req);if(
  throw bad('Not found',404)}
 // ---------- server ----------
 const srv=http.createServer(async(req,res)=>{try{res._sec=isHttps(req);const u=new URL(req.url,'http://x'),p=u.pathname.replace(/\/+$/,'')||'/';
- if(p.startsWith('/api/'))return await runWithBlobState(req,res,()=>api(req,res,u,ctxOf(req,res)));
+ if(p.startsWith('/api/'))return await api(req,res,u,ctxOf(req,res));
  if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'Method not allowed','text/plain');
- const up=/^\/uploads\/([a-f0-9]{24}\.(jpg|png|webp))$/.exec(p);if(up){const f=path.join(DATA,'uploads',up[1]);if(!fs.existsSync(f)&&blobGet&&process.env.BLOB_READ_WRITE_TOKEN){const item=await blobGet(BLOB_PREFIX+'/uploads/'+up[1],{access:'private'});if(item&&item.statusCode===200)fs.writeFileSync(f,Buffer.from(await new Response(item.stream).arrayBuffer()),{mode:0o600})}if(!fs.existsSync(f))return send(res,404,'Not found','text/plain');hdr(res,{'Content-Type':MIME['.'+up[2]],'Cache-Control':'public, max-age=31536000, immutable'});return res.end(fs.readFileSync(f))}
+ const up=/^\/uploads\/([a-f0-9]{24}\.(jpg|png|webp))$/.exec(p);if(up){const f=path.join(DATA,'uploads',up[1]);if(!fs.existsSync(f))return send(res,404,'Not found','text/plain');hdr(res,{'Content-Type':MIME['.'+up[2]],'Cache-Control':'public, max-age=31536000, immutable'});return res.end(fs.readFileSync(f))}
  const o=origin(req);
  if(p==='/robots.txt')return send(res,200,'User-agent: *\nAllow: /\n'+PRIV.map(x=>'Disallow: /'+x).join('\n')+'\nDisallow: /api/\n\nSitemap: '+o+'/sitemap.xml\n','text/plain; charset=utf-8',{'Cache-Control':'public, max-age=3600'});
  if(p==='/sitemap.xml')return send(res,200,'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+['',...Object.keys(SEO).filter(x=>x)].map(x=>`  <url><loc>${o}/${x}</loc><changefreq>weekly</changefreq><priority>${x?'0.8':'1.0'}</priority></url>`).join('\n')+'\n</urlset>\n','application/xml',{'Cache-Control':'public, max-age=3600'});
