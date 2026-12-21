@@ -122,7 +122,10 @@ const sign=v=>crypto.createHmac('sha256',SECRET).update(v).digest('hex').slice(0
 const setC=(res,k,v,o={})=>{(res._c=res._c||[]).push(`${k}=${encodeURIComponent(v)}; Path=/; HttpOnly; SameSite=${o.ss||'Lax'}${o.age!==undefined?'; Max-Age='+o.age:''}${res._sec?'; Secure':''}`)};
 function ctxOf(req,res){const c=parseC(req.headers.cookie);let vid=null;if(c.kt_vid){const[i,s]=c.kt_vid.split('.');if(/^[a-f0-9]{32}$/.test(i||'')&&s===sign(i))vid=i}
  if(!vid){vid=crypto.randomBytes(16).toString('hex');setC(res,'kt_vid',vid+'.'+sign(vid),{age:31536000})}
- let role='visitor',perms=[],name='';const s=c.kt_adm&&SESS.get(c.kt_adm);if(s&&s.exp>Date.now()&&s.last+72e5>Date.now()){s.last=Date.now();role=s.role;perms=s.perms;name=s.name}return{vid,role,perms,name,tok:c.kt_adm}}
+ let role='visitor',perms=[],name='';const token=c.kt_adm;let session=token&&SESS.get(token);
+ if(session&&session.exp>Date.now()&&session.last+72e5>Date.now()){session.last=Date.now();role=session.role;perms=Array.isArray(session.perms)?session.perms:[];name=session.name||''}
+ else if(token){const dot=token.lastIndexOf('.');if(dot>0){const payload=token.slice(0,dot),sig=token.slice(dot+1);if(sig===sign(payload)){try{const v=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));if(v&&v.exp>Date.now()&&v.iat<Date.now()+60000&&(v.role==='admin'||v.role==='staff')&&Array.isArray(v.perms)){role=v.role;perms=v.perms.filter(x=>['dash','orders','slips','products','site','deal','reviews'].includes(x));name=String(v.name||'').slice(0,80)}}catch(e){}}}}
+ return{vid,role,perms,name,tok:token}}
 const has=(c,k)=>c.role==='admin'||c.perms.includes(k);
 // ---------- helpers ----------
 const bad=(m,s)=>Object.assign(new Error(m),{status:s||400});
@@ -215,7 +218,7 @@ function loadSrc(){SRC=fs.readFileSync(path.join(PUB,'index.html'),'utf8');const
 loadSrc();
 const origin=req=>SITE||((isHttps(req)||(TRUST&&req.headers['x-forwarded-proto']==='https')?'https':'http')+'://'+(req.headers.host||'localhost'));
 // ---------- API ----------
-const startSession=(res,c,who)=>{if(c.tok)SESS.delete(c.tok);const tok=crypto.randomBytes(32).toString('hex');SESS.set(tok,{...who,exp:Date.now()+288e5,last:Date.now()});saveSess();setC(res,'kt_adm',tok,{ss:'Strict'})};
+const startSession=(res,c,who)=>{if(c.tok)SESS.delete(c.tok);const now=Date.now(),payload=Buffer.from(JSON.stringify({role:who.role,perms:Array.isArray(who.perms)?who.perms:[],name:String(who.name||'').slice(0,80),iat:now,exp:now+288e5,nonce:crypto.randomBytes(12).toString('hex')})).toString('base64url'),tok=payload+'.'+sign(payload);setC(res,'kt_adm',tok,{ss:'Strict',age:28800})};
 async function api(req,res,u,c){const m=req.method,r=u.pathname,ip=ipOf(req);if(!ADM&&fs.existsSync(AF)){ADM=rd(AF,null);if(ADM)SETUP=''}
  if(!rl('a:'+ip,900,60000))throw bad('Too many requests',429);
  if(m!=='GET'){if(req.headers['x-kt']!=='1')throw bad('Forbidden',403);const o=req.headers.origin;if(o){let h;try{h=new URL(o).host}catch(e){h=''}if(h!==req.headers.host)throw bad('Forbidden',403)}if(!rl('w:'+ip,180,60000))throw bad('Too many requests',429)}
