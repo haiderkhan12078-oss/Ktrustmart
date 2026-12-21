@@ -94,15 +94,22 @@ setInterval(()=>{const n=Date.now();for(const[k,s]of SESS)if(s.exp<n||s.last+72e
    }
   }
  }
- async function runWithBlobState(req,fn){
+ async function runWithBlobState(req,res,fn){
   let release;const previous=blobQueue;blobQueue=new Promise(resolve=>{release=resolve});
   await previous;
+  const originalEnd=res.end;let endArgs=null;
+  // Hold the HTTP response until private storage confirms the write. This prevents
+  // the browser's immediate refresh from reading an older Blob snapshot.
+  res.end=function(...args){if(!endArgs)endArgs=args;return res};
   try{
    await hydrateBlobState();
    const result=await fn();
    await persistBlobState(req.url.startsWith('/api/upload')&&req.method==='POST');
+   res.end=originalEnd;
+   if(endArgs)originalEnd.apply(res,endArgs);
    return result;
-  }finally{release()}
+  }catch(e){res.end=originalEnd;throw e}
+  finally{release()}
  }
 
 const rl=(k,max,ms)=>{const n=Date.now(),a=(hits.get(k)||[]).filter(t=>t>n-ms);if(a.length>=max){hits.set(k,a);return false}a.push(n);hits.set(k,a);return true};
@@ -262,7 +269,7 @@ async function api(req,res,u,c){const m=req.method,r=u.pathname,ip=ipOf(req);if(
  throw bad('Not found',404)}
 // ---------- server ----------
 const srv=http.createServer(async(req,res)=>{try{res._sec=isHttps(req);const u=new URL(req.url,'http://x'),p=u.pathname.replace(/\/+$/,'')||'/';
- if(p.startsWith('/api/'))return await runWithBlobState(req,()=>api(req,res,u,ctxOf(req,res)));
+ if(p.startsWith('/api/'))return await runWithBlobState(req,res,()=>api(req,res,u,ctxOf(req,res)));
  if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'Method not allowed','text/plain');
  const up=/^\/uploads\/([a-f0-9]{24}\.(jpg|png|webp))$/.exec(p);if(up){const f=path.join(DATA,'uploads',up[1]);if(!fs.existsSync(f)&&blobGet&&process.env.BLOB_READ_WRITE_TOKEN){const item=await blobGet(BLOB_PREFIX+'/uploads/'+up[1],{access:'private'});if(item&&item.statusCode===200)fs.writeFileSync(f,Buffer.from(await new Response(item.stream).arrayBuffer()),{mode:0o600})}if(!fs.existsSync(f))return send(res,404,'Not found','text/plain');hdr(res,{'Content-Type':MIME['.'+up[2]],'Cache-Control':'public, max-age=31536000, immutable'});return res.end(fs.readFileSync(f))}
  const o=origin(req);
