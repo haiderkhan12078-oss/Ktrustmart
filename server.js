@@ -31,6 +31,7 @@ const DUMMY=mk('dummy-password-1');
 const strong=pw=>typeof pw==='string'&&pw.length>=10&&pw.length<=100&&/[A-Za-z]/.test(pw)&&/\d/.test(pw);
 const okMail=e=>typeof e==='string'&&/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(e)&&e.length<=120;
 const saveAdm=()=>wr(AF,ADM);
+const OWNER_EMAIL=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
 function makeAdmin(email,pw){ADM={email:email.toLowerCase(),...mk(pw),staff:[],reset:null};saveAdm()}
 // ---- repair admin.json if it was edited by hand (plain password, capital letters in email, missing fields) ----
 if(ADM&&typeof ADM==='object'){let ch=false;
@@ -179,10 +180,10 @@ async function api(req,res,u,c){const m=req.method,r=u.pathname,ip=ipOf(req);if(
   const magic=buf.slice(0,3).equals(Buffer.from([255,216,255]))||buf.slice(0,4).equals(Buffer.from([137,80,78,71]))||(buf.slice(0,4).toString()==='RIFF'&&buf.slice(8,12).toString()==='WEBP');if(!magic||buf.length>2e6)throw bad('Invalid image');
   const ext=buf[0]===255?'jpg':buf[0]===137?'png':'webp',name=crypto.randomBytes(12).toString('hex')+'.'+ext;fs.writeFileSync(path.join(DATA,'uploads',name),buf);return json(res,200,{url:'/uploads/'+name})}
  if(r==='/api/admin/me'&&m==='GET'){if(c.role==='visitor')return json(res,401,{error:'Not logged in'});return json(res,200,{role:c.role,name:c.name,perms:c.role==='admin'?[]:c.perms})}
- if(r==='/api/admin/status'&&m==='GET')return json(res,200,{setup:!ADM,mail:mailOn(),needCode:!isLocal(req),hint:ADM?maskMail(ADM.email):''});
+ if(r==='/api/admin/status'&&m==='GET')return json(res,200,{setup:!ADM,mail:mailOn(),needCode:!isLocal(req),hint:ADM?maskMail(ADM.email):'',ownerEmail:!ADM?OWNER_EMAIL:''});
  if(r==='/api/admin/setup'&&m==='POST'){const b=await body(req,4000);if(ADM)throw bad('The owner account already exists.',403);if(!rl('su:'+ip,8,9e5))throw bad('Too many attempts. Try again in 15 minutes.',429);
   if(!isLocal(req)){const x=Buffer.from(String(b.code||'').trim().toUpperCase()),y=Buffer.from(SETUP);if(x.length!==y.length||!crypto.timingSafeEqual(x,y))throw bad('The setup code is not correct. On an online store the code is in the server log, or set SETUP_CODE in the .env file. On your own computer, open http://localhost:3000/admin instead.',403)}
-  const em=String(b.email||'').trim();if(!okMail(em))throw bad('Enter a valid email address.');if(!strong(b.password))throw bad('Password needs 10+ characters with letters and numbers.');
+  const em=String(b.email||OWNER_EMAIL).trim().toLowerCase();if(!okMail(em))throw bad('Enter a valid email address.');if(OWNER_EMAIL&&em!==OWNER_EMAIL)throw bad('Use the store owner email configured for this account.');if(!strong(b.password))throw bad('Password needs 10+ characters with letters and numbers.');
   makeAdmin(em,b.password);SETUP='';{const mp=String(b.mailPass||'').replace(/\s+/g,'');if(mp.length>=8&&mp.length<=100&&/@(gmail|googlemail)\.com$/i.test(em))wr(MAILF,{host:'smtp.gmail.com',port:465,user:em.toLowerCase(),pass:mp,from:em.toLowerCase()})}const who={role:'admin',perms:[],name:'Owner'};startSession(res,c,who);return json(res,200,who)}
  if(r==='/api/admin/login'&&m==='POST'){const b=await body(req,4000);if(!ADM)throw bad('No owner account exists yet. Create it first.',503);
   const f=fails.get(ip)||{n:0,until:0};if(f.until>Date.now()||(gfails=gfails.filter(t=>t>Date.now()-36e5)).length>=20)throw bad('Too many attempts. Try again in 15 minutes.',429);
