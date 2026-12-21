@@ -2,6 +2,7 @@
 // K Trust Mart - secure store server (no npm packages needed, Node 18+)
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),tls=require('tls'),readline=require('readline');
 const os=require('os');
+const {get:blobGet,put:blobPut}=process.env.BLOB_READ_WRITE_TOKEN?require('@vercel/blob'):{};
 const loadEnv=f=>{try{fs.readFileSync(f,'utf8').split(/\r?\n/).forEach(l=>{const m=l.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);if(m&&!(m[1] in process.env))process.env[m[1]]=m[2].replace(/^["']|["']$/g,'')})}catch(e){}};
 loadEnv(path.join(__dirname,'.env'));
 // Your data (admin account, products, orders, photos) lives OUTSIDE the app folder, so updating the app never touches it.
@@ -13,14 +14,14 @@ const SITE=(process.env.SITE_URL||'').replace(/\/+$/,''),SECURE=process.env.FORC
 const isHttps=req=>!!(req.socket.encrypted||(TRUST&&req.headers['x-forwarded-proto']==='https')||SECURE);
 fs.mkdirSync(path.join(DATA,'uploads'),{recursive:true});
 const rd=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){return d}},wr=(f,o,m)=>{const t=f+'.tmp';fs.writeFileSync(t,JSON.stringify(o),{mode:m||0o600});fs.renameSync(t,f)};
-const SF=path.join(DATA,'secret.key');if(!fs.existsSync(SF))fs.writeFileSync(SF,crypto.randomBytes(32).toString('hex'),{mode:0o600});const SECRET=fs.readFileSync(SF,'utf8');
+const SF=path.join(DATA,'secret.key');if(!fs.existsSync(SF))fs.writeFileSync(SF,crypto.randomBytes(32).toString('hex'),{mode:0o600});let SECRET=fs.readFileSync(SF,'utf8');
 const SESF=path.join(DATA,'sessions.json'),MAILF=path.join(DATA,'mail.json');
 // Email settings: the file saved from Admin > Settings wins over .env values
 const mailCfg=()=>{const f=rd(MAILF,{})||{},E=process.env;return{host:f.host||E.SMTP_HOST||'',port:+(f.port||E.SMTP_PORT)||465,user:f.user||E.SMTP_USER||'',pass:f.pass||E.SMTP_PASS||'',from:f.from||E.MAIL_FROM||f.user||E.SMTP_USER||''}},mailOn=()=>{const m=mailCfg();return!!(m.host&&m.user&&m.pass)};
 // ---------- database (JSON file, written atomically) ----------
 const DBF=path.join(DATA,'db.json');let DB=rd(DBF,null);
 if(!DB){DB={docs:{},v:1};const seed=rd(path.join(ROOT,'seed-products.json'),[]);seed.forEach(p=>{DB.docs['products/'+p.id]=p.doc});DB.docs['config/cats']={list:['Kitchen Accessories','Bedroom Essentials','Bathroom Essentials','Storage & Organization','Home & Living','Cleaning Supplies']};if(DB.docs['products/s1'])DB.docs['config/flash']={id:'s1',price:2800,end:Date.now()+1728e5};wr(DBF,DB)}
-let tmr;const save=()=>{DB.v++;clearTimeout(tmr);tmr=setTimeout(()=>wr(DBF,DB),150)};
+let tmr;const save=()=>{DB.v++;clearTimeout(tmr);wr(DBF,DB)};
 ['SIGINT','SIGTERM'].forEach(s=>process.on(s,()=>{clearTimeout(tmr);wr(DBF,DB);process.exit(0)}));
 // ---------- admin accounts (separate file, never served by the API) ----------
 const AF=path.join(DATA,'admin.json');let ADM=rd(AF,null);
@@ -57,6 +58,53 @@ let SETUP='';if(!ADM){const sc=String(process.env.SETUP_CODE||'').trim().toUpper
 const SESS=new Map(Object.entries(rd(SESF,{})||{}).filter(([k,x])=>x&&x.exp>Date.now()&&x.last+72e5>Date.now())),hits=new Map(),fails=new Map();let gfails=[];
 const saveSess=()=>{try{const o={};for(const[k,x]of SESS)if(x.exp>Date.now())o[k]=x;wr(SESF,o)}catch(e){}};
 setInterval(()=>{const n=Date.now();for(const[k,s]of SESS)if(s.exp<n||s.last+72e5<n)SESS.delete(k);for(const[k,a]of hits){const f=a.filter(t=>t>n-36e5);f.length?hits.set(k,f):hits.delete(k)}if(SESS.size)saveSess()},60000).unref();
+
+ // ---------- durable private Vercel Blob state ----------
+ const BLOB_PREFIX='ktrustmart/state';
+ let blobQueue=Promise.resolve();
+ async function blobReadToFile(name){
+  const item=await blobGet(BLOB_PREFIX+'/'+name,{access:'private'});
+  if(!item||item.statusCode!==200)return false;
+  fs.writeFileSync(path.join(DATA,name),Buffer.from(await new Response(item.stream).arrayBuffer()),{mode:0o600});
+  return true;
+ }
+ async function hydrateBlobState(){
+  if(!blobGet||!process.env.BLOB_READ_WRITE_TOKEN)return;
+  for(const name of ['secret.key','db.json','admin.json','sessions.json','mail.json']){
+   try{await blobReadToFile(name)}catch(e){if(e.statusCode!==404&&e.status!==404)throw e}
+  }
+  if(fs.existsSync(SF))SECRET=fs.readFileSync(SF,'utf8');
+  if(fs.existsSync(AF)){const saved=rd(AF,null);if(saved&&saved.salt&&saved.hash&&okMail(saved.email))ADM=saved}
+  if(fs.existsSync(DBF)){const saved=rd(DBF,null);if(saved&&saved.docs)DB=saved}
+  SESS.clear();
+  for(const [k,v] of Object.entries(rd(SESF,{})||{}))if(v&&v.exp>Date.now()&&v.last+72e5>Date.now())SESS.set(k,v);
+ }
+ async function persistBlobFile(name){
+  const file=path.join(DATA,name);if(!fs.existsSync(file))return;
+  await blobPut(BLOB_PREFIX+'/'+name,fs.readFileSync(file),{access:'private',allowOverwrite:true,addRandomSuffix:false});
+ }
+ async function persistBlobState(includeUploads=false){
+  if(!blobPut||!process.env.BLOB_READ_WRITE_TOKEN)return;
+  for(const name of ['secret.key','db.json','admin.json','sessions.json','mail.json'])await persistBlobFile(name);
+  if(includeUploads){
+   const dir=path.join(DATA,'uploads');
+   for(const name of fs.readdirSync(dir)){
+    if(!/^[a-f0-9]{24}\\.(jpg|png|webp)$/.test(name))continue;
+    await blobPut(BLOB_PREFIX+'/uploads/'+name,fs.readFileSync(path.join(dir,name)),{access:'private',allowOverwrite:true,addRandomSuffix:false});
+   }
+  }
+ }
+ async function runWithBlobState(req,fn){
+  let release;const previous=blobQueue;blobQueue=new Promise(resolve=>{release=resolve});
+  await previous;
+  try{
+   await hydrateBlobState();
+   const result=await fn();
+   await persistBlobState(req.url.startsWith('/api/upload')&&req.method==='POST');
+   return result;
+  }finally{release()}
+ }
+
 const rl=(k,max,ms)=>{const n=Date.now(),a=(hits.get(k)||[]).filter(t=>t>n-ms);if(a.length>=max){hits.set(k,a);return false}a.push(n);hits.set(k,a);return true};
 const ipOf=req=>TRUST?String(req.headers['x-forwarded-for']||'').split(',')[0].trim()||req.socket.remoteAddress:req.socket.remoteAddress;
 const LOOP=new Set(['127.0.0.1','::1','::ffff:127.0.0.1']);
@@ -214,9 +262,9 @@ async function api(req,res,u,c){const m=req.method,r=u.pathname,ip=ipOf(req);if(
  throw bad('Not found',404)}
 // ---------- server ----------
 const srv=http.createServer(async(req,res)=>{try{res._sec=isHttps(req);const u=new URL(req.url,'http://x'),p=u.pathname.replace(/\/+$/,'')||'/';
- if(p.startsWith('/api/'))return await api(req,res,u,ctxOf(req,res));
+ if(p.startsWith('/api/'))return await runWithBlobState(req,()=>api(req,res,u,ctxOf(req,res)));
  if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'Method not allowed','text/plain');
- const up=/^\/uploads\/([a-f0-9]{24}\.(jpg|png|webp))$/.exec(p);if(up){const f=path.join(DATA,'uploads',up[1]);if(!fs.existsSync(f))return send(res,404,'Not found','text/plain');hdr(res,{'Content-Type':MIME['.'+up[2]],'Cache-Control':'public, max-age=31536000, immutable'});return res.end(fs.readFileSync(f))}
+ const up=/^\\/uploads\\/([a-f0-9]{24}\\.(jpg|png|webp))$/.exec(p);if(up){const f=path.join(DATA,'uploads',up[1]);if(!fs.existsSync(f)&&blobGet&&process.env.BLOB_READ_WRITE_TOKEN){const item=await blobGet(BLOB_PREFIX+'/uploads/'+up[1],{access:'private'});if(item&&item.statusCode===200)fs.writeFileSync(f,Buffer.from(await new Response(item.stream).arrayBuffer()),{mode:0o600})}if(!fs.existsSync(f))return send(res,404,'Not found','text/plain');hdr(res,{'Content-Type':MIME['.'+up[2]],'Cache-Control':'public, max-age=31536000, immutable'});return res.end(fs.readFileSync(f))}
  const o=origin(req);
  if(p==='/robots.txt')return send(res,200,'User-agent: *\nAllow: /\n'+PRIV.map(x=>'Disallow: /'+x).join('\n')+'\nDisallow: /api/\n\nSitemap: '+o+'/sitemap.xml\n','text/plain; charset=utf-8',{'Cache-Control':'public, max-age=3600'});
  if(p==='/sitemap.xml')return send(res,200,'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+['',...Object.keys(SEO).filter(x=>x)].map(x=>`  <url><loc>${o}/${x}</loc><changefreq>weekly</changefreq><priority>${x?'0.8':'1.0'}</priority></url>`).join('\n')+'\n</urlset>\n','application/xml',{'Cache-Control':'public, max-age=3600'});
