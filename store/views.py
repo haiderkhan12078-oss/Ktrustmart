@@ -11,6 +11,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.template.loader import render_to_string
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Sum, Count, Q
@@ -206,10 +207,23 @@ def send_account_code(request):
     AccountPasscode.objects.filter(email=email, purpose=purpose, used_at__isnull=True).delete()
     code = f"{secrets.randbelow(1_000_000):06d}"
     record = AccountPasscode.objects.create(email=email, purpose=purpose, code_hash=make_password(code), expires_at=now + timedelta(minutes=10))
-    subject = "Your KTrustmart verification passcode" if purpose == "register" else "Your KTrustmart password reset passcode"
-    message = f"Your KTrustmart passcode is {code}. It expires in 10 minutes. If you did not request this, you can ignore this email."
+    reset = purpose == "reset"
+    heading = "Reset your password" if reset else "Verify your email"
+    subject = f"{heading} | KTrustmart"
+    summary = ("Enter this code on KTrustmart to choose a new password." if reset else
+               "Enter this code on KTrustmart to finish creating your account.")
+    note = ("If you didn’t request a reset, ignore this email. Your password hasn’t changed." if reset else
+            "If you didn’t request an account, you can ignore this email.")
+    message = (f"{summary}\n\nYour KTrustmart passcode is {code}. It expires in 10 minutes.\n\n"
+               f"Keep this code private. We’ll never ask for it by phone or WhatsApp.\n{note}")
     try:
-        send_mail(subject, message, None, [email], fail_silently=False)
+        html = render_to_string("store/passcode.html", {
+            "label": "PASSWORD RESET" if reset else "ACCOUNT VERIFICATION",
+            "heading": heading, "summary": summary, "note": note, "code": code,
+        })
+        sent = send_mail(subject, message, None, [email], fail_silently=False, html_message=html)
+        if sent != 1:
+            raise RuntimeError("The email service did not accept the message.")
     except Exception:
         record.delete()
         return JsonResponse({"error": "We could not send the email right now. Please try again shortly."}, status=503)

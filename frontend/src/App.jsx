@@ -638,6 +638,11 @@ export default function App() {
         }),
       });
       setResendAt(Date.now() + 60000);
+      const field = authPanel.current?.querySelector('input[name="code"]');
+      if (field) {
+        field.value = "";
+        field.focus();
+      }
       setNotice(result.message);
     } catch (error) {
       setNotice(error.message);
@@ -2097,7 +2102,11 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-label="Customer account"
-            className="auth-panel"
+            className={
+              ["verify-register", "reset"].includes(authMode)
+                ? "auth-panel otp-panel"
+                : "auth-panel"
+            }
           >
             <button
               className="close"
@@ -2106,25 +2115,43 @@ export default function App() {
             >
               <X />
             </button>
-            <small>YOUR KTRUSTMART ACCOUNT</small>
-            <h2>
-              {authMode === "login"
-                ? "Welcome back."
-                : authMode === "register" || authMode === "verify-register"
-                  ? "Create your account."
-                  : authMode === "forgot"
-                    ? "Reset your password."
-                    : "Choose a new password."}
-            </h2>
-            <p>
-              {authMode === "verify-register"
-                ? `Enter the 6-digit passcode sent to ${authDraft.email}. It expires in 10 minutes.`
-                : authMode === "forgot"
-                  ? "We’ll email a one-time passcode if this address has an account."
-                  : authMode === "reset"
-                    ? `Enter the passcode sent to ${authDraft.email} and choose a new password.`
-                    : "See your orders and keep your shopping together."}
-            </p>
+            {["verify-register", "reset"].includes(authMode) ? (
+              <div className="otp-heading">
+                <span className="otp-envelope">
+                  <Mail aria-hidden="true" />
+                </span>
+                <small>KTRUSTMART</small>
+                <h2>
+                  {authMode === "reset"
+                    ? "Reset your password"
+                    : "Check your inbox"}
+                </h2>
+                <p>
+                  {authMode === "reset"
+                    ? "If this account exists, we sent a code to"
+                    : "We sent a 6-digit code to"}
+                  <strong>{authDraft.email}</strong>
+                </p>
+              </div>
+            ) : (
+              <>
+                <small>YOUR KTRUSTMART ACCOUNT</small>
+                <h2>
+                  {authMode === "login"
+                    ? "Welcome back."
+                    : authMode === "register"
+                      ? "Create your account."
+                      : "Reset your password."}
+                </h2>
+                <p>
+                  {authMode === "forgot"
+                    ? "We’ll email a one-time passcode if this address has an account."
+                    : authMode === "register"
+                      ? "Verify your email to save your bag and track orders."
+                      : "See your orders and keep your shopping together."}
+                </p>
+              </>
+            )}
             <form key={authMode} onSubmit={submitAuth}>
               {authMode === "login" && (
                 <>
@@ -2176,17 +2203,39 @@ export default function App() {
                   />
                 </>
               )}
-              {authMode === "verify-register" && (
-                <input
-                  required
-                  name="code"
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength="6"
-                  aria-label="6-digit email passcode"
-                  placeholder="6-digit email passcode"
-                  autoComplete="one-time-code"
-                />
+              {["verify-register", "reset"].includes(authMode) && (
+                <label className="otp-box">
+                  <span>One-time code</span>
+                  <input
+                    required
+                    autoFocus
+                    name="code"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    aria-label="6-digit email passcode"
+                    placeholder="000000"
+                    autoComplete="one-time-code"
+                    onPaste={(e) => {
+                      const digits = e.clipboardData
+                        .getData("text")
+                        .replace(/[^0-9]/g, "");
+                      if (digits.length === 6) {
+                        e.preventDefault();
+                        e.currentTarget.value = digits;
+                      }
+                    }}
+                    onInput={(e) => {
+                      e.currentTarget.value = e.currentTarget.value.replace(
+                        /[^0-9]/g,
+                        "",
+                      );
+                    }}
+                  />
+                  <small>
+                    <Clock3 size={15} /> Valid for 10 minutes
+                  </small>
+                </label>
               )}
               {authMode === "forgot" && (
                 <input
@@ -2200,16 +2249,6 @@ export default function App() {
               )}
               {authMode === "reset" && (
                 <>
-                  <input
-                    required
-                    name="code"
-                    inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    maxLength="6"
-                    aria-label="6-digit email passcode"
-                    placeholder="6-digit email passcode"
-                    autoComplete="one-time-code"
-                  />
                   <input
                     required
                     name="password"

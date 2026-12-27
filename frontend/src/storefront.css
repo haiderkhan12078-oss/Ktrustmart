@@ -1079,3 +1079,53 @@ svg {
 .payment-options .pay-choice input {flex-shrink: 0; margin: 0}
 .checkout-form .advance-note { white-space: pre-line; overflow-wrap: anywhere; }
 .checkout-form .advance-note div { margin-bottom: 5px; }
+
+.auth-panel.otp-panel {
+  border-radius: 18px;
+  border-top: 4px solid var(--gold);
+  padding: 30px clamp(18px,5vw,36px) 25px;
+  text-align: center;
+  width: min(450px,calc(100vw - 24px));
+}
+.otp-heading small, .otp-box > span {
+  color: #755220;
+  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+.otp-envelope {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  place-items: center;
+  border: 1px solid #e3cfad;
+  background: #fcf8ef;
+  border-radius: 50%;
+  color: #845f2b;
+}
+.auth-panel .otp-heading h2 {font-size:clamp(27px,6vw,34px); margin: 7px auto 12px}
+.auth-panel .otp-heading p {margin:0 0 18px; color:#514c45; overflow-wrap:anywhere}
+.otp-heading strong {display:block; color:#26231d}
+.otp-panel .otp-box {
+  display:grid;
+  gap:10px;
+  background:#fcf8ef;
+  border:1px solid #e4d5bc;
+  border-radius:12px;
+  padding:18px 12px;
+}
+.auth-panel .otp-box input {
+  text-align:center; letter-spacing:.19em; padding:10px 0 10px .19em;
+  border:1px solid #cbaa73; background:white; border-radius:7px;
+  font:bold clamp(24px,6.4vw,32px) monospace; margin:0; min-width:0;
+}
+.otp-box input::placeholder { color:#c8bcaa }
+.otp-panel .otp-box small {
+  display:flex;gap:6px;align-items:center;justify-content:center;
+  font-size:14px;letter-spacing:0;color:#66573e;text-transform:none
+}
+.auth-panel .switch-auth {display:block; margin-inline:auto; min-height:40px}
+.otp-panel .switch-auth {font-size:15px; margin-top:4px}
+.otp-panel .switch-auth:disabled {color:#6b655b;cursor:default;opacity:1}

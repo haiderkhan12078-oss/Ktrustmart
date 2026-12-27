@@ -101,7 +101,7 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(PaymentMethod, site=owner_admin_site)
 class PaymentMethodAdmin(admin.ModelAdmin):
-    list_display = ("name", "kind", "account_title", "requires_reference", "sort_order", "is_active")
+    list_display = ("name", "kind", "is_active", "sort_order")
     list_editable = ("sort_order", "is_active")
     list_filter = ("kind", "is_active")
     search_fields = ("name", "account_title")

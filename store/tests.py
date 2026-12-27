@@ -1,7 +1,9 @@
+import re
 from decimal import Decimal
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
@@ -24,6 +26,26 @@ class StoreTests(TestCase):
         cls.product = Product.objects.create(
             name="Tray", slug="tray", sku="T01", price=Decimal("600.00"),
             stock=3, category=Category.objects.first())
+
+    def test_email_passcode_cards(self):
+        for purpose, email, heading in [
+            ("register", "new@example.invalid", "Verify your email"),
+            ("reset", self.buyer.email, "Reset your password"),
+        ]:
+            with self.subTest(purpose=purpose):
+                response = self.client.post("/api/account/send-code/", {
+                    "purpose": purpose, "email": email,
+                }, content_type="application/json")
+                self.assertEqual(response.status_code, 200)
+                message = mail.outbox[-1]
+                self.assertEqual(message.to, [email])
+                code = re.search(r"passcode is (\d{6})", message.body).group(1)
+                self.assertNotIn(code, message.subject)
+                self.assertNotIn(code, response.content.decode())
+                html = message.alternatives[0]
+                self.assertEqual(html.mimetype, "text/html")
+                for text in (code, heading, "10 minutes", "Keep this code private"):
+                    self.assertIn(text, html.content)
 
     def test_owner_and_shopper_sessions(self):
         self.client.force_login(self.buyer)
