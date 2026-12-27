@@ -5,7 +5,7 @@ from django.utils import timezone
 from datetime import timedelta
 from django.utils.html import format_html
 from .owner_forms import ProfileForm, ImageForm, LibraryForm, HEADINGS, EXTRA
-from .models import HomeBlock, StoreImage
+from .models import HomeBlock, PaymentMethod, StoreImage
 from .access import is_store_owner
 from .forms import OwnerAuthenticationForm
 from .models import Category, Deal, Order, OrderItem, Product, SavedCartItem, StoreMetric, StoreProfile
@@ -30,6 +30,7 @@ class OwnerAdminSite(admin.AdminSite):
             ]),
             ("Sales & customers", [
                 ("Orders & payments", "store/order", "M5 7h14l2 14H3z M9 9V5a3 3 0 0 1 6 0v4"),
+                ("Payment methods", "store/paymentmethod", "M2 5h20v14H2z M2 10h20 M6 15h4"),
                 ("Sales dashboard", "store-report", "M3 3v18h18 M8 17v-5 M13 17V6 M18 17V9"),
                 ("Customers", "auth/user", "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0"),
                 ("Saved bags", "store/savedcartitem", "M2 3h3l3 13h11l3-9H6 M9 21v-1 M18 21v-1"),
@@ -98,10 +99,25 @@ class ProductAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("name",)}
 
 
+@admin.register(PaymentMethod, site=owner_admin_site)
+class PaymentMethodAdmin(admin.ModelAdmin):
+    list_display = ("name", "kind", "account_title", "requires_reference", "sort_order", "is_active")
+    list_editable = ("sort_order", "is_active")
+    list_filter = ("kind", "is_active")
+    search_fields = ("name", "account_title")
+    fieldsets = (
+        ("Checkout option", {"fields": ("name", "kind", "sort_order", "is_active")}),
+        ("Public payment details", {
+            "description": "Customers see these details. Verify transfers manually in Orders before marking an order paid.",
+            "fields": ("account_title", "account_number", "instructions", "requires_reference"),
+        }),
+    )
+
+
 @admin.register(Order, site=owner_admin_site)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ("reference", "customer_name", "phone", "city", "total", "payment_method", "status", "paid", "created_at")
-    list_filter = ("status", "payment_method", "paid", "created_at")
+    list_display = ("reference", "customer_name", "phone", "city", "total", "payment_method", "payment_channel", "status", "paid", "created_at")
+    list_filter = ("status", "payment_method", "payment_channel", "paid", "created_at")
     search_fields = ("reference", "customer_name", "phone", "email")
     readonly_fields = ("reference", "user", "customer_name", "email", "phone", "city", "address", "note", "payment_method", "payment_channel", "transaction_id", "subtotal", "delivery_fee", "total", "created_at")
     inlines = [OrderItemInline]

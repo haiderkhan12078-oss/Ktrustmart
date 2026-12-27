@@ -1053,3 +1053,29 @@ svg {
 }
 .demo-footer button:hover { color: white; }
 .design-demo .site-header .header-actions .saved-link { display: grid; }
+
+.payment-options {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.payment-options .pay-choice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background-color .2s ease, border-color .2s ease;
+}
+.payment-options .pay-choice:has(:checked) {
+  border-color: var(--gold);
+  background-color: #fbf8f1;
+  font-weight: 600;
+}
+.payment-options .pay-choice input {flex-shrink: 0; margin: 0}
+.checkout-form .advance-note { white-space: pre-line; overflow-wrap: anywhere; }
+.checkout-form .advance-note div { margin-bottom: 5px; }

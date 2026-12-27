@@ -105,6 +105,35 @@ class StoreProfile(models.Model):
         return self.name
 
 
+class PaymentMethod(models.Model):
+    KINDS = [("COD", "Pay on delivery"), ("ADVANCE", "Manual advance payment")]
+    name = models.CharField(max_length=80, unique=True, help_text="Name shown at checkout, such as JazzCash or bank transfer.")
+    kind = models.CharField(max_length=10, choices=KINDS, default="ADVANCE")
+    account_title = models.CharField(max_length=120, blank=True, help_text="Public recipient name for transfers.")
+    account_number = models.CharField("Receiving number or IBAN", max_length=80, blank=True,
+                                      help_text="Visible to customers. Never enter a PIN, password, secret key or card number.")
+    instructions = models.TextField(max_length=600, blank=True, help_text="Public payment steps or transfer instructions.")
+    requires_reference = models.BooleanField("Ask for a transaction ID", default=True)
+    is_active = models.BooleanField("Show at checkout", default=False)
+    sort_order = models.PositiveSmallIntegerField("Display order", default=10)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("sort_order", "name")
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        self.name = self.name.strip()
+        if PaymentMethod.objects.exclude(pk=self.pk).filter(name__iexact=self.name).exists():
+            raise ValidationError({"name": "Choose a unique payment method name."})
+        if self.kind == "COD":
+            self.requires_reference = False
+            if self.account_number or self.account_title:
+                raise ValidationError("Choose manual advance payment to display a receiving account.")
+
+
 class Order(models.Model):
     STATUS = [(x, x.title()) for x in ("pending", "confirmed", "processing", "shipped", "delivered", "cancelled")]
     PAYMENT = [("COD", "Cash on Delivery"), ("ADVANCE", "Advance payment")]
@@ -117,7 +146,7 @@ class Order(models.Model):
     address = models.CharField(max_length=350)
     note = models.CharField(max_length=300, blank=True)
     payment_method = models.CharField(max_length=10, choices=PAYMENT)
-    payment_channel = models.CharField(max_length=30, blank=True)
+    payment_channel = models.CharField(max_length=80, blank=True)
     transaction_id = models.CharField(max_length=80, blank=True)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     delivery_fee = models.DecimalField(max_digits=8, decimal_places=2)

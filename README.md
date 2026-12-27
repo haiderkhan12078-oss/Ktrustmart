@@ -23,6 +23,8 @@ New customers verify their email with a 6-digit passcode. Forgot-password sends 
 
 ## Owner administration
 
+Open **Sales & customers → Payment methods** to add a named checkout option. Choose pay on delivery or manual advance payment. Add only public receiving details and instructions. Choose whether a transfer needs a transaction ID, set its display order and enable **Show at checkout**. If every method is off, checkout pauses. A disabled or renamed method does not alter existing order records. Advance payments require manual verification by the owner. Automatic payment collection requires a separate gateway integration.
+
 Apply database updates with `python manage.py migrate` before starting a new release. The Windows launcher does this automatically. Admin sessions expire after 30 minutes without admin activity.
 
 Only the active Django superuser whose email matches `STORE_OWNER_EMAIL` can open `/admin/` or `/admin/store-report/`. The owner dashboard records page views, account signups, logins, add-to-cart actions, orders and delivered sales. Customer bags sync to their account after sign-in. Store Profile in Admin controls the announcement, hero copy/photo, theme colors, contact links and delivery/payment details.

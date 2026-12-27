@@ -309,7 +309,13 @@ export default function App() {
   });
   const [authOpen, setAuthOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const [payment, setPayment] = useState("COD");
+  const [paymentId, setPaymentId] = useState(null);
+  const paymentMethods = data.payment_methods || [];
+  const payment =
+    paymentId === null
+      ? paymentMethods[0]
+      : paymentMethods.find((method) => method.id === paymentId);
+  const paymentSummary = paymentMethods.map((m) => m.name).join(" · ");
   const [lastOrder, setLastOrder] = useState(null);
   const [detail, setDetail] = useState(null);
   const [saved, setSaved] = useState(() => readList(savedKey));
@@ -708,6 +714,10 @@ export default function App() {
   const checkout = async (e) => {
     e.preventDefault();
     setBusy(true);
+    if (showcase || !payment) {
+      setBusy(false);
+      return setNotice("Choose an available payment method.");
+    }
     const form = new FormData(e.currentTarget);
     try {
       await sync.current;
@@ -720,8 +730,9 @@ export default function App() {
           address: form.get("address"),
           note: form.get("note"),
           email: form.get("email"),
-          payment_method: payment,
-          payment_channel: form.get("payment_channel") || "",
+          payment_method: payment.kind,
+          payment_channel: payment.name,
+          payment_option_id: payment.id,
           transaction_id: form.get("transaction_id") || "",
           expected_total: (subtotal + delivery).toFixed(2),
           items: cartItems.map((x) => ({
@@ -733,6 +744,7 @@ export default function App() {
       setCart([]);
       setCartOpen(false);
       setLastOrder(order);
+      setPaymentId(null);
       go("done");
       loadStore();
       setNotice(`Order ${order.reference} received.`);
@@ -1778,7 +1790,7 @@ export default function App() {
             <div className="footer-bottom">
               © {new Date().getFullYear()} {data.store.name}. All rights
               reserved.
-              <span>Cash on Delivery · Advance Payment</span>
+              <span>{paymentSummary}</span>
             </div>
           </footer>
 
@@ -1973,67 +1985,79 @@ export default function App() {
                           aria-label="Delivery note (optional)"
                           placeholder="Delivery note (optional)"
                         />
-                        <label className="pay-choice">
-                          <input
-                            type="radio"
-                            name="payment_method"
-                            checked={payment === "COD"}
-                            onChange={() => setPayment("COD")}
-                          />{" "}
-                          Cash on Delivery
-                        </label>
-                        <label className="pay-choice">
-                          <input
-                            type="radio"
-                            name="payment_method"
-                            checked={payment === "ADVANCE"}
-                            onChange={() => setPayment("ADVANCE")}
-                          />{" "}
-                          Advance payment
-                        </label>
-                        {payment === "ADVANCE" && (
-                          <>
-                            <select
-                              aria-label="Payment method"
-                              name="payment_channel"
-                              required
-                              defaultValue=""
-                            >
-                              <option value="" disabled>
-                                Choose payment method
-                              </option>
-                              <option>JazzCash</option>
-                              <option>Easypaisa</option>
-                              <option>Bank</option>
-                            </select>
-                            <input
-                              name="transaction_id"
-                              maxLength="80"
-                              required
-                              minLength="4"
-                              aria-label="Transaction ID"
-                              placeholder="Transaction ID"
-                            />
-                          </>
+                        <h3>Payment method</h3>
+                        <div className="payment-options">
+                          {paymentMethods.map((method) => (
+                            <label className="pay-choice" key={method.id}>
+                              <input
+                                type="radio"
+                                name="payment_method"
+                                required
+                                value={method.id}
+                                checked={payment?.id === method.id}
+                                onChange={() => setPaymentId(method.id)}
+                              />
+                              <span>{method.name}</span>
+                            </label>
+                          ))}
+                        </div>
+                        {!payment && (
+                          <p role="status" className="advance-note">
+                            {paymentMethods.length
+                              ? "Please select an available payment method."
+                              : "Checkout is temporarily unavailable. Your bag is saved."}
+                          </p>
                         )}
-                        {payment === "ADVANCE" && (
-                          <div className="advance-note">
-                            {data.store.advance_note || (
-                              <a
-                                href={waUrl(
-                                  data.store.whatsapp,
-                                  "Please share your advance payment details.",
-                                )}
-                              >
-                                Request payment details on WhatsApp before
-                                paying.
-                              </a>
-                            )}
-                          </div>
+                        {payment &&
+                          (payment.kind === "ADVANCE" ||
+                            payment.instructions) && (
+                            <div className="advance-note" aria-live="polite">
+                              {payment.account_title && (
+                                <div>
+                                  Recipient <b>{payment.account_title}</b>
+                                </div>
+                              )}
+                              {payment.account_number && (
+                                <div>
+                                  Account{" "}
+                                  <b dir="ltr">{payment.account_number}</b>
+                                </div>
+                              )}
+                              {payment.instructions ||
+                                (payment.kind === "ADVANCE" &&
+                                  !payment.account_number &&
+                                  (data.store.advance_note || (
+                                    <a
+                                      href={waUrl(
+                                        data.store.whatsapp,
+                                        "Please share your " +
+                                          payment.name +
+                                          " payment details.",
+                                      )}
+                                    >
+                                      Request payment details on WhatsApp before
+                                      paying.
+                                    </a>
+                                  )))}
+                            </div>
+                          )}
+                        {payment?.requires_reference && (
+                          <input
+                            key={payment.id}
+                            name="transaction_id"
+                            maxLength="80"
+                            required
+                            minLength="4"
+                            aria-label="Transaction ID"
+                            placeholder="Transaction ID"
+                            autoComplete="off"
+                          />
                         )}
                         <button
                           className="gold-button full"
-                          disabled={busy || status !== "ready" || !hydrated}
+                          disabled={
+                            !payment || busy || status !== "ready" || !hydrated
+                          }
                         >
                           {busy ? "PLACING ORDER…" : "PLACE ORDER"}
                         </button>

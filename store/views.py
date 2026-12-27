@@ -16,7 +16,7 @@ from django.db import transaction
 from django.db.models import Sum, Count, Q
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404
-from .models import HomeBlock, StoreImage
+from .models import HomeBlock, PaymentMethod, StoreImage
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
@@ -93,7 +93,9 @@ def storefront(request):
             "image": image_path(block.photo_id, block.image_url), "slot": block.default_photo,
             "category": block.category.slug if block.category else "",
         })
-    return JsonResponse({"blocks": blocks, "store": {"name": profile.name, "tagline": profile.tagline,
+    methods = list(PaymentMethod.objects.filter(is_active=True).values(
+        "id", "name", "kind", "account_title", "account_number", "instructions", "requires_reference"))
+    return JsonResponse({"payment_methods": methods, "blocks": blocks, "store": {"name": profile.name, "tagline": profile.tagline,
                                     "homepage": profile.homepage, "logo": image_path(profile.logo_id),
                                     "header_color": profile.header_color, "footer_color": profile.footer_color,
                                     "text_color": profile.text_color, "facebook": profile.facebook_url,
@@ -401,10 +403,18 @@ def place_order(request):
         method = data.get("payment_method")
         if method not in ("COD", "ADVANCE"):
             return JsonResponse({"error": "Choose Cash on Delivery or Advance payment."}, status=400)
-        if method == "ADVANCE" and (data.get("payment_channel") not in ("JazzCash", "Easypaisa", "Bank") or len(str(data.get("transaction_id", "")).strip()) < 4):
-            return JsonResponse({"error": "Choose the payment method and enter the transaction ID."}, status=400)
+        channel = data.get("payment_channel") or ("Cash on Delivery" if method == "COD" else "")
+        reference = data.get("transaction_id", "")
         profile = StoreProfile.objects.first() or StoreProfile.objects.create()
         with transaction.atomic():
+            options = PaymentMethod.objects.select_for_update().filter(is_active=True, kind=method, name=channel)
+            if "payment_option_id" in data:
+                options = options.filter(pk=data["payment_option_id"])
+            option = options.first()
+            if not option:
+                return JsonResponse({"error": "This payment option is unavailable. Please choose again."}, status=409)
+            if option.requires_reference and (not isinstance(reference, str) or not 4 <= len(reference.strip()) <= 80):
+                return JsonResponse({"error": "Enter your transaction ID to confirm the transfer."}, status=400)
             subtotal = Decimal("0.00")
             locked = []
             seen = set()
@@ -425,8 +435,8 @@ def place_order(request):
                 return JsonResponse({"error": "Prices changed. Please review your updated total."}, status=409)
             order = Order.objects.create(reference="KT-" + secrets.token_hex(5).upper(), user=request.user if is_customer(request.user) else None,
                 customer_name=name, email=str(data.get("email", "")).strip()[:254], phone=phone, city=city, address=address,
-                note=str(data.get("note", "")).strip()[:300], payment_method=method, payment_channel=str(data.get("payment_channel", ""))[:30],
-                transaction_id=str(data.get("transaction_id", ""))[:80], subtotal=subtotal, delivery_fee=delivery, total=subtotal + delivery)
+                note=str(data.get("note", "")).strip()[:300], payment_method=method, payment_channel=option.name,
+                transaction_id=reference.strip() if option.requires_reference else "", subtotal=subtotal, delivery_fee=delivery, total=subtotal + delivery)
             for product, quantity, price in locked:
                 OrderItem.objects.create(order=order, product=product, product_name=product.name, unit_price=price, quantity=quantity)
                 product.stock -= quantity

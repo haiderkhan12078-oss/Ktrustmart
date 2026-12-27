@@ -9,7 +9,7 @@ from django.utils import timezone
 from .models import Category, Deal, Order, Product, StoreMetric
 from .views import sales_summary
 from .protection import reserve
-from .models import RequestWindow
+from .models import PaymentMethod, RequestWindow
 
 
 @override_settings(STORE_OWNER_EMAIL="owner@example.invalid")
@@ -108,3 +108,44 @@ class StoreTests(TestCase):
             self.assertEqual(report["paid_deliveries"], 0)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 3)
+
+    def test_custom_payment_method_lifecycle(self):
+        self.client.force_login(self.owner)
+        response = self.client.post("/admin/store/paymentmethod/add/", {
+            "name": "Local transfer", "kind": "ADVANCE", "instructions": "Include the receipt number",
+            "account_title": "Example recipient", "account_number": "TEST-1234",
+            "sort_order": "1", "is_active": "on", "requires_reference": "on", "_save": "Save",
+        })
+        self.assertEqual(response.status_code, 302)
+        method = PaymentMethod.objects.get(name="Local transfer")
+        self.client.force_login(self.buyer)
+        choice = self.client.get("/api/store/").json()["payment_methods"][0]
+        self.assertEqual(choice["account_number"], "TEST-1234")
+        payload = dict(name="Buyer", address="Test address", city="Lahore", phone="03000000000",
+                       payment_method=choice["kind"], payment_channel=choice["name"], payment_option_id=method.pk,
+                       items=[dict(product_id=self.product.pk, quantity=1)])
+        def submit():
+            return self.client.post("/api/orders/", payload, content_type="application/json").status_code
+        self.assertEqual(submit(), 400)
+        payload["transaction_id"] = "TEST-123"
+        self.assertEqual(submit(), 201)
+        method.is_active = False
+        method.save()
+        self.assertNotIn(choice, self.client.get("/api/store/").json()["payment_methods"])
+        self.assertEqual(submit(), 409)
+        method.delete()
+        order = Order.objects.get()
+        self.assertFalse(order.paid)
+        self.assertEqual((order.payment_channel, order.transaction_id), ("Local transfer", "TEST-123"))
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 2)
+
+    def test_all_methods_off(self):
+        PaymentMethod.objects.update(is_active=False)
+        self.assertEqual(self.client.get("/api/store/").json()["payment_methods"], [])
+        response = self.client.post("/api/orders/", dict(
+            name="Buyer", address="Test address", city="Lahore", phone="03000000000",
+            payment_method="COD", items=[dict(product_id=self.product.pk, quantity=1)]),
+            content_type="application/json")
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(Order.objects.exists())
