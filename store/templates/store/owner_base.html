@@ -1,0 +1,18 @@
+{% extends "admin/base.html" %}
+{% block extrahead %}{{ block.super }}<link rel="icon" href="/static/app/favicon.svg" type="image/svg+xml">{% endblock %}
+{% block title %}{{ title }} · KTrustmart{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+:root, html[data-theme] {--primary:#71582f;--secondary:#292621;--accent:#ebcf98;--header-bg:#1c1b19;--header-color:white;--header-link-color:#f5eee4;--header-branding-color:#f1d89d;--breadcrumbs-bg:#493f30;--link-fg:#805e2c;--link-hover-color:#a5742e;--button-bg:#71552b;--button-hover-bg:#47361f;--default-button-bg:#1c1b19;--default-button-hover-bg:#44341c;--selected-row:#fff8ec;--selected-bg:#f7f1e7;--body-bg:#fff;--body-fg:#28251f;--body-quiet-color:#645e53;--body-loud-color:#151411;--hairline-color:#eee8dd;--darkened-bg:#faf8f4;--border-color:#e4dac9;--close-button-bg:#675f51;color-scheme:light}
+#branding #site-name{font-weight:600;font-size:20px;letter-spacing:1px}
+#header{padding:18px 4vw}#content{padding:26px 4vw}
+#content h1{font:32px Georgia,serif;color:#292414}
+.module caption,.module h2{font-size:13px;letter-spacing:.06em;padding:12px}
+.module{border-radius:8px;overflow:clip}#changelist-form .results{overflow-x:auto}
+#content td,#content th{padding:12px 9px;font-size:14px}input[type=color]{width:70px;height:38px;padding:2px;border:1px solid #ddd}
+#content .submit-row input,.button{border-radius:6px}
+#user-tools form{display:inline}#content .object-tools a{padding:10px 16px}
+@media(max-width:760px){#content{padding:18px 12px}#content h1{font-size:26px}}
+</style>{% endblock %}
+{% block branding %}<div id="site-name"><a href="{% url 'admin:index' %}">KTRUSTMART{% if local_demo %} · DEMO{% endif %}</a></div>{% endblock %}
+{% block userlinks %}<a href="/admin/store-report/">Sales dashboard</a> / <a href="/">Storefront</a> / <a href="{% url 'admin:password_change' %}">Change password</a> / <form id="logout-form" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>{% endblock %}

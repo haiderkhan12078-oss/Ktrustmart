@@ -1,0 +1,20 @@
+{% extends "admin/login.html" %}
+{% block content %}
+  {% if show_local_demo %}
+    <div class="demo-choice">
+      <a href="http://127.0.0.1:8765/admin/">Open demo admin &rarr;</a>
+      <p>Use the demo account there. If the demo is closed, run <strong>Run-Admin-Demo.bat</strong>.</p>
+    </div>
+    <h2 class="owner-label">Store owner login</h2>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .login #content .demo-choice {padding:16px;background:#f9f6ef;border:1px solid #eadfc9;border-radius:9px;margin-bottom:22px}
+  .login #content .demo-choice a {font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px;color:#725023}
+  .login #content .demo-choice p {margin:10px 0 0;font-size:14px;line-height:1.5;color:#514839}
+  .login #content .owner-label {margin:0 0 10px;font-size:19px}
+  .login #content #login-form input:not([type=submit]) {box-sizing:border-box}
+</style>
+{% endblock %}

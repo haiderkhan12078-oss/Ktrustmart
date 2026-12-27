@@ -1,0 +1,110 @@
+from decimal import Decimal
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import Client, TestCase, override_settings
+from django.utils import timezone
+
+from .models import Category, Deal, Order, Product, StoreMetric
+from .views import sales_summary
+from .protection import reserve
+from .models import RequestWindow
+
+
+@override_settings(STORE_OWNER_EMAIL="owner@example.invalid")
+class StoreTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_store")
+        cls.owner = get_user_model().objects.create_superuser(
+            username="owner", email="owner@example.invalid")
+        cls.buyer = get_user_model().objects.create_user(
+            username="customer", email="customer@example.invalid")
+        cls.product = Product.objects.create(
+            name="Tray", slug="tray", sku="T01", price=Decimal("600.00"),
+            stock=3, category=Category.objects.first())
+
+    def test_owner_and_shopper_sessions(self):
+        self.client.force_login(self.buyer)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+        self.assertEqual(self.client.get("/api/admin/metrics/").status_code, 403)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/store-report/").status_code, 200)
+        self.assertIsNone(self.client.get("/api/account/").json()["user"])
+        self.assertEqual(self.client.get("/api/account/cart/").status_code, 401)
+
+    def test_admin_expiry_and_private_responses(self):
+        from django.conf import settings
+        self.client.force_login(self.owner)
+        for path in ("/admin/", "/admin/store-report/", "/api/admin/metrics/", "/api/account/"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response["Cache-Control"])
+            self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
+        self.assertEqual(self.client.session.get_expiry_age(), settings.OWNER_IDLE_SECONDS)
+
+    def test_request_window_accounting(self):
+        from django.utils import timezone
+        self.assertEqual(reserve("test", "sample", 2), 0)
+        self.assertEqual(reserve("test", "sample", 2), 0)
+        self.assertGreater(reserve("test", "sample", 2), 0)
+        self.assertEqual(RequestWindow.objects.get().hits, 2)
+        RequestWindow.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(reserve("test", "sample", 2), 0)
+        self.assertEqual(RequestWindow.objects.get().hits, 1)
+
+    def test_local_admin_login_through_vite(self):
+        from django.conf import settings
+        from secrets import token_urlsafe
+        if settings.ON_VERCEL or "http://127.0.0.1:5174" not in settings.CSRF_TRUSTED_ORIGINS:
+            self.skipTest("Local Vite origins are only configured for development.")
+        password = token_urlsafe(24)
+        self.owner.set_password(password)
+        self.owner.save()
+        url = "/admin/login/?next=/admin/"
+        for origin in ("http://127.0.0.1:5174", "http://localhost:5174", "http://127.0.0.1:5173"):
+            browser = Client(enforce_csrf_checks=True)
+            browser.get(url)
+            form = {"username": self.owner.email, "password": password, "next": "/admin/"}
+            self.assertEqual(browser.post(url, form, HTTP_ORIGIN=origin).status_code, 403)
+            form["csrfmiddlewaretoken"] = browser.cookies[settings.CSRF_COOKIE_NAME].value
+            self.assertRedirects(browser.post(url, form, HTTP_ORIGIN=origin), "/admin/")
+
+    def test_bag_survives_invalid_update_and_uses_deal_price(self):
+        self.client.force_login(self.buyer)
+        line = {"id": self.product.pk, "quantity": 2}
+        path = "/api/account/cart/save/"
+        self.assertEqual(self.client.post(path, {"items": [line]}, content_type="application/json").status_code, 200)
+        self.assertEqual(self.client.post(path, {"items": [line, line]}, content_type="application/json").status_code, 400)
+        now = timezone.now()
+        Deal.objects.create(product=self.product, starts_at=now, ends_at=now+timedelta(days=2), deal_price=500)
+        items = self.client.get("/api/account/cart/").json()["items"]
+        self.assertEqual((items[0]["quantity"], items[0]["price"]), (2, "500.00"))
+
+    def test_reporting_and_stock(self):
+        self.client.force_login(self.buyer)
+        for _ in range(2):
+            StoreMetric.objects.create(customer=self.buyer, event="cart")
+        payload = dict(name="Buyer", address="Test address", city="Lahore", phone="03000000000",
+                       payment_method="COD", items=[dict(product_id=self.product.pk, quantity=2)])
+        self.assertEqual(self.client.post("/api/orders/", payload, content_type="application/json").status_code, 201)
+        order = Order.objects.get()
+        self.assertEqual(sales_summary()["delivered_units_today"], 0)
+        self.client.force_login(self.owner)
+        line = order.items.get()
+        for status in ("delivered", "cancelled", "cancelled"):
+            response = self.client.post(f"/admin/store/order/{order.pk}/change/", {
+                "status": status, "items-TOTAL_FORMS": 1, "items-INITIAL_FORMS": 1,
+                "items-0-id": line.pk, "items-0-order": order.pk, "_save": "Save"})
+            self.assertEqual(response.status_code, 302)
+            with self.assertNumQueries(5):
+                report = sales_summary()
+            self.assertEqual((report["unique_carts"], report["cart_additions_total"]), (1, 2))
+            self.assertEqual(report["delivered_units_today"], 2 if status == "delivered" else 0)
+            self.assertEqual(Decimal(report["delivered_revenue_today"]), order.total if status == "delivered" else 0)
+            self.assertEqual(report["unpaid_deliveries"], order.total if status == "delivered" else 0)
+            self.assertEqual(report["paid_deliveries"], 0)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 3)

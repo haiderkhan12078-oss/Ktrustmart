@@ -1,0 +1,47 @@
+{% extends "admin/index.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+body.dashboard{background:#f8f6f1}
+.dashboard #content{width:auto;max-width:1180px;margin:0 auto;box-sizing:border-box;padding-top:42px}
+.dashboard #content-main{float:none;width:100%}
+.dash-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+.dash-heading small,.dash-group h2{color:#855e24;text-transform:uppercase;letter-spacing:2px;font:600 12px system-ui;letter-spacing:1.6px}
+.dashboard #content h1{margin:7px 0 0;font-size:36px}
+.dash-heading .button{background:#765626;padding:14px 20px;font-size:15px;color:white}
+.dash-stats,.dash-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.dash-stats a,.dash-group{padding:22px;border-radius:12px;background:#fff;border:1px solid #eae4da;box-shadow:0 4px 12px #42250803}
+.dash-stats a{color:#655e52;font:14px system-ui;overflow-wrap:anywhere}
+.dash-stats b{display:block;color:#2b2722;margin-top:12px;font:30px Georgia,serif}
+.dash-stats a:first-child{background:#24221e;color:#e6c795}.dash-stats a:first-child b{color:white}
+.dash-tools{margin-top:24px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.dash-group h2{margin:0 0 14px;padding:0}
+.dash-group a{display:flex;align-items:center;padding:18px 0;color:#28231d;font:500 16px system-ui;border-top:1px solid #f1ece2;gap:10px;transition:color .2s}
+.dash-group a:after{content:"→";margin-left:auto;color:#977440;transition:transform .2s}
+.dash-group a:hover{color:#835d20}.dash-group a:hover:after{transform:translateX(4px)}
+.dash-group svg{width:21px;height:21px;fill:none;stroke:#937032;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dash-group a:last-child{padding-bottom:4px}
+@media(max-width:840px){.dash-stats{grid-template-columns:1fr 1fr}.dash-tools{grid-template-columns:1fr}.dash-stats a{padding:14px}.dash-stats b{font-size:23px}.dashboard #content{padding:24px 14px}}
+</style>{% endblock %}
+{% block content_title %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+<div id="content-main">
+  <div class="dash-heading"><div><small>Owner dashboard &nbsp; / &nbsp; {% now "j M Y" %}</small><h1>Store overview</h1></div>
+  <a class="button" href="/admin/store/product/add/">＋ Add product</a></div>
+  <div class="dash-stats">
+    <a href="/admin/store-report/">Delivered today<b>Rs. {{ stats.delivered_revenue_today|floatformat:-2 }}</b></a>
+    <a href="/admin/store/order/?status__exact=pending">Pending orders<b>{{ stats.pending_orders }}</b></a>
+    <a href="/admin/auth/user/">Customers<b>{{ stats.signups_total }}</b></a>
+    <a href="/admin/store/savedcartitem/">Saved bags<b>{{ stats.customers_with_saved_carts }}</b></a>
+  </div>
+  <div class="dash-tools">
+    {% for group, tools in tools_menu %}
+    <section class="dash-group"><h2>{{ group }}</h2>
+      {% for label, path, icon in tools %}
+        <a href="/admin/{{ path }}/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ label }}</a>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
