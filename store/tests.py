@@ -1,6 +1,8 @@
 import re
 from decimal import Decimal
 from datetime import timedelta
+from smtplib import SMTPAuthenticationError, SMTPRecipientsRefused
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -11,7 +13,7 @@ from django.utils import timezone
 from .models import Category, Deal, Order, Product, StoreMetric
 from .views import sales_summary
 from .protection import reserve
-from .models import PaymentMethod, RequestWindow
+from .models import AccountPasscode, PaymentMethod, RequestWindow
 
 
 @override_settings(STORE_OWNER_EMAIL="owner@example.invalid")
@@ -38,6 +40,7 @@ class StoreTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Order.objects.exists())
 
+    @override_settings(DEFAULT_FROM_EMAIL="Sender <store@example.invalid>")
     def test_email_passcode_cards(self):
         for purpose, email, heading in [
             ("register", "new@example.invalid", "Verify your email"),
@@ -50,13 +53,38 @@ class StoreTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 message = mail.outbox[-1]
                 self.assertEqual(message.to, [email])
+                mime = message.message()
+                self.assertEqual(mime["From"], "KTrustmart <store@example.invalid>")
+                self.assertEqual(mime.get_content_type(), "multipart/alternative")
+                expected = "password reset" if purpose == "reset" else "verification"
+                self.assertEqual(message.subject, f"Your KTrustmart {expected} code")
                 code = re.search(r"passcode is (\d{6})", message.body).group(1)
                 self.assertNotIn(code, message.subject)
                 self.assertNotIn(code, response.content.decode())
                 html = message.alternatives[0]
                 self.assertEqual(html.mimetype, "text/html")
+                self.assertNotRegex(html.content, r"(?i)<img|href=|display:\s*none")
                 for text in (code, heading, "10 minutes", "Keep this code private"):
                     self.assertIn(text, html.content)
+
+    def test_mail_failures_are_private_and_discard_unsent_codes(self):
+        address = "test-recipient@example.invalid"
+        for failure, reason in [
+            (SMTPAuthenticationError(535, b"private-reply"), "authentication"),
+            (SMTPRecipientsRefused({address: (550, b"private-reply")}), "recipient_rejected"),
+            (TimeoutError("private-reply"), "connection"),
+        ]:
+            with self.subTest(reason=reason), patch("store.views.send_mail", side_effect=failure) as send:
+                with self.assertLogs("store.mail", level="ERROR") as logs:
+                    response = self.client.post("/api/account/send-code/", {
+                        "purpose": "register", "email": address,
+                    }, content_type="application/json")
+                self.assertEqual(response.status_code, 503)
+                self.assertFalse(AccountPasscode.objects.filter(email=address).exists())
+                self.assertIn("reason=" + reason, logs.output[0])
+                code = re.search(r"passcode is (\d{6})", send.call_args.args[1]).group(1)
+                for value in (code, address, "private-reply"):
+                    self.assertNotIn(value, str(logs.output) + response.content.decode())
 
     def test_owner_and_shopper_sessions(self):
         self.client.force_login(self.buyer)

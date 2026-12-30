@@ -2,35 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ heading }} | KTrustmart</title>
 </head>
-<body style="margin:0;background:#f6f3ed;color:#26231d;font-family:Arial,Helvetica,sans-serif">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0">{{ summary }} Your code expires in 10 minutes.</div>
-  <table width="100%" role="presentation" cellpadding="0" cellspacing="0" bgcolor="#f6f3ed">
-    <tr><td align="center" style="padding:36px 14px 32px">
-      <table width="100%" role="presentation" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:524px;border:1px solid #e6decd;border-radius:18px;border-spacing:0">
-        <tr><td align="center" bgcolor="#201e1b" style="padding:26px 12px;border-radius:17px 17px 0 0;border-bottom:3px solid #c49b52">
-          <div style="font:700 24px Arial,sans-serif;letter-spacing:2px;color:#ffffff">KTRUST<span style="color:#e5c181">MART</span></div>
-          <div style="font-size:10px;letter-spacing:3px;color:#ddd4c4;margin-top:6px">HOME ESSENTIALS</div>
-        </td></tr>
-        <tr><td align="center" style="padding:34px 7% 28px">
-          <div style="font-size:12px;color:#825f27;letter-spacing:2px;font-weight:700">{{ label }}</div>
-          <h1 style="font:normal 32px/1.15 Georgia,serif;color:#211f1b;margin:13px 0">{{ heading }}</h1>
-          <p style="margin:0 auto 23px;font:16px/1.55 Arial,sans-serif;color:#5d5952;max-width:365px">{{ summary }}</p>
-          <table width="100%" role="presentation" cellspacing="0" cellpadding="0" style="border-radius:12px;background:#fcf8ef;border:1px solid #e6d3b0">
-            <tr><td align="center" style="padding:20px 4px 19px">
-              <div style="font:600 12px Arial,sans-serif;letter-spacing:1.6px;color:#795823">YOUR ONE-TIME CODE</div>
-              <div dir="ltr" style="font:bold 34px/1.3 'Courier New',monospace;letter-spacing:6px;padding-left:6px;color:#201e1b;margin:8px 0;white-space:nowrap;user-select:all">{{ code }}</div>
-              <div style="font-size:14px;color:#635648">Valid for <b>10 minutes</b></div>
-            </td></tr>
-          </table>
-          <p style="font:15px/1.55 Arial,sans-serif;color:#474039;margin:24px 0 0"><strong>Keep this code private.</strong><br>We’ll never ask for it by phone or WhatsApp.</p>
-        </td></tr>
-        <tr><td align="center" style="border-top:1px solid #eee8dd;padding:18px 7%;color:#716b62;font:14px/1.5 Arial,sans-serif">{{ note }}</td></tr>
-      </table>
-      <div style="padding:20px 0 0;font-size:12px;letter-spacing:1px;color:#706450">KTRUSTMART.SHOP</div>
-    </td></tr>
-  </table>
-</body></html>
+<body style="margin:0;background:#f6f3ed;color:#26231d;font:16px/1.5 Arial,sans-serif">
+  <div style="padding:24px 12px">
+    <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:auto;background:white;border:1px solid #e5dbc9;border-radius:14px">
+      <tr><td align="center" style="padding:18px;background:#201e1b;border-radius:13px 13px 0 0;border-bottom:3px solid #c49b52;color:white;font-size:21px;font-weight:bold;letter-spacing:2px">
+        KTRUST<span style="color:#e5c181">MART</span>
+      </td></tr>
+      <tr><td align="center" style="padding:26px 6%">
+        <h1 style="margin:0;font:normal 28px/1.2 Georgia,serif">{{ heading }}</h1>
+        <p style="margin:12px 0 20px;color:#504a42">{{ summary }}</p>
+        <div style="padding:14px 4px;background:#fbf8f1;border:1px solid #e8d7b7;border-radius:10px">
+          <div dir="ltr" style="font:bold 34px/1.3 'Courier New',monospace;letter-spacing:5px;padding-left:5px;white-space:nowrap;user-select:all">{{ code }}</div>
+          <div style="font-size:14px;color:#67563f">Expires in <b>10 minutes</b></div>
+        </div>
+        <p style="margin:20px 0 0;font-size:14px;color:#585249"><strong>Keep this code private.</strong><br>{{ note }}</p>
+      </td></tr>
+    </table>
+  </div>
+</body>
+</html>

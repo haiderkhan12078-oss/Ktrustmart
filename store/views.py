@@ -1,8 +1,11 @@
 import json
+import logging
 import re
 import secrets
 from datetime import timedelta
 from decimal import Decimal
+from email.utils import formataddr, parseaddr
+from smtplib import SMTPAuthenticationError, SMTPRecipientsRefused, SMTPResponseException
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
@@ -27,6 +30,8 @@ from .preview import preview_item
 from .access import is_store_owner
 from .protection import reserve, slow_down
 from .models import AccountPasscode, Category, Order, OrderItem, Product, SavedCartItem, StoreMetric, StoreProfile
+
+mail_logger = logging.getLogger("store.mail")
 
 
 def image_path(photo_id, fallback=""):
@@ -223,22 +228,35 @@ def send_account_code(request):
     record = AccountPasscode.objects.create(email=email, purpose=purpose, code_hash=make_password(code), expires_at=now + timedelta(minutes=10))
     reset = purpose == "reset"
     heading = "Reset your password" if reset else "Verify your email"
-    subject = f"{heading} | KTrustmart"
-    summary = ("Enter this code on KTrustmart to choose a new password." if reset else
-               "Enter this code on KTrustmart to finish creating your account.")
-    note = ("If you didn’t request a reset, ignore this email. Your password hasn’t changed." if reset else
-            "If you didn’t request an account, you can ignore this email.")
+    subject = "Your KTrustmart password reset code" if reset else "Your KTrustmart verification code"
+    summary = ("Enter this code on KTrustmart to set a new password." if reset else
+               "Enter this code on KTrustmart to finish signing up.")
+    note = ("If you didn’t request this, your password is unchanged." if reset else
+            "If you didn’t sign up, you can ignore this email.")
     message = (f"{summary}\n\nYour KTrustmart passcode is {code}. It expires in 10 minutes.\n\n"
-               f"Keep this code private. We’ll never ask for it by phone or WhatsApp.\n{note}")
+               f"Keep this code private.\n{note}")
     try:
+        sender = formataddr(("KTrustmart", parseaddr(settings.DEFAULT_FROM_EMAIL)[1]))
         html = render_to_string("store/passcode.html", {
-            "label": "PASSWORD RESET" if reset else "ACCOUNT VERIFICATION",
             "heading": heading, "summary": summary, "note": note, "code": code,
         })
-        sent = send_mail(subject, message, None, [email], fail_silently=False, html_message=html)
+        sent = send_mail(subject, message, sender, [email], fail_silently=False, html_message=html)
         if sent != 1:
             raise RuntimeError("The email service did not accept the message.")
-    except Exception:
+    except Exception as exc:
+        # SMTP replies and exception bodies may include addresses or message contents.
+        if isinstance(exc, SMTPAuthenticationError):
+            reason = "authentication"
+        elif isinstance(exc, SMTPRecipientsRefused):
+            reason = "recipient_rejected"
+        elif isinstance(exc, SMTPResponseException):
+            reason = "smtp_rejected"
+        elif isinstance(exc, OSError):
+            reason = "connection"
+        else:
+            reason = "send_failed"
+        status = exc.smtp_code if isinstance(exc, SMTPResponseException) else None
+        mail_logger.error("OTP mail failed purpose=%s reason=%s smtp_status=%s", purpose, reason, status)
         record.delete()
         return JsonResponse({"error": "We could not send the email right now. Please try again shortly."}, status=503)
     if purpose == "reset":
