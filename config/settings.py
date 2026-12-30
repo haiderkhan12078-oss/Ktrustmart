@@ -36,6 +36,7 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-change-this-secret-be
 
 # SECURITY WARNING: don't run with debug turned on in production!
 ON_VERCEL = os.environ.get("VERCEL") == "1"
+SALES_ENABLED = os.environ.get("STORE_SALES_ENABLED", "0" if ON_VERCEL else "1") == "1"
 DEBUG = not ON_VERCEL and os.environ.get('DJANGO_DEBUG', '1') == '1'
 
 ALLOWED_HOSTS = [x.strip() for x in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if x.strip()]

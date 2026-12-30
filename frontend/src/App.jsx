@@ -40,6 +40,7 @@ import {
   Photo,
   money,
   imageFor,
+  compactImage,
   usePanel,
 } from "./Shopping";
 const showcase = import.meta.env.MODE === "demo";
@@ -239,7 +240,7 @@ function cartLine(product, quantity) {
     id: product.id,
     name: product.name,
     price: product.sale_price || product.price,
-    image: imageFor(product),
+    image: compactImage(imageFor(product)),
     quantity: Math.min(product.stock, 99, quantity),
     stock: product.stock,
     preview: product.preview,
@@ -269,6 +270,16 @@ function DealTimer({ end }) {
     </span>
   );
 }
+function AdminLink() {
+  return (
+    <a className="profile-admin" href="/admin/">
+      <ShieldCheck aria-hidden="true" size={21} />
+      Admin panel
+      <ArrowRight aria-hidden="true" size={18} />
+    </a>
+  );
+}
+
 export default function App() {
   const [data, setData] = useState(
     showcase
@@ -278,7 +289,7 @@ export default function App() {
             name: "KTrustmart.shop",
             tagline: "Home essentials, thoughtfully chosen.",
             announcement_text:
-              "Thoughtful home essentials · Cash on Delivery nationwide · Need help choosing? WhatsApp us",
+              "Home essentials · Explore the latest collection · Find your favourites",
             hero_title: "Timeless pieces for a beautiful home",
             hero_subtitle:
               "Everyday home and kitchen essentials, thoughtfully chosen for the way you live.",
@@ -516,8 +527,12 @@ export default function App() {
     subtotal >= Number(data.store.free_delivery_from)
       ? 0
       : Number(data.store.delivery_fee || 0);
+  const salesOpen = !showcase && data.sales_enabled === true;
   const previewBag = cartItems.some((i) => i.preview);
-  const announcementItems = (data.store.announcement_text || "")
+  const announcement = !salesOpen && data.store.announcement_text?.includes("Cash on Delivery nationwide")
+    ? "Home essentials · Explore the latest collection · Save your favourites · Checkout is closed"
+    : data.store.announcement_text;
+  const announcementItems = (announcement || "")
     .split("·")
     .map((i) => i.trim())
     .filter(Boolean);
@@ -532,10 +547,6 @@ export default function App() {
       KTRUST<span className="gold">MART</span>
     </>
   );
-  useEffect(() => {
-    document.title =
-      data.store.name + (showcase ? " | Design demo" : " | Home essentials");
-  }, [data.store.name]);
   const blocks = data.blocks || {};
   const photos = (kind, defaults) =>
     (blocks[kind] || [])
@@ -719,7 +730,7 @@ export default function App() {
   const checkout = async (e) => {
     e.preventDefault();
     setBusy(true);
-    if (showcase || !payment) {
+    if (!salesOpen || !payment) {
       setBusy(false);
       return setNotice("Choose an available payment method.");
     }
@@ -780,7 +791,7 @@ export default function App() {
                     length: Math.max(
                       1,
                       Math.ceil(
-                        230 / (data.store.announcement_text.length || 1),
+                        230 / (announcement.length || 1),
                       ),
                     ),
                   },
@@ -841,17 +852,6 @@ export default function App() {
           )}
         </button>
         <div className="header-actions">
-          {!showcase && (
-            <a
-              className="admin-shortcut"
-              href="/admin/"
-              aria-label="Admin panel"
-              title="Admin panel"
-            >
-              <ShieldCheck aria-hidden="true" />
-              <span>Admin</span>
-            </a>
-          )}
           <button
             className="saved-link"
             aria-label="Saved items"
@@ -924,10 +924,6 @@ export default function App() {
             <a href={waUrl(data.store.whatsapp)}>
               <WhatsApp />
               WhatsApp
-            </a>
-            <a className="menu-admin" href="/admin/">
-              <ShieldCheck aria-hidden="true" />
-              Admin panel
             </a>
           </>
         )}
@@ -1191,7 +1187,7 @@ export default function App() {
                         }}
                       >
                         <img
-                          src={tile.image}
+                          src={compactImage(tile.image)}
                           alt={tile.title}
                           loading="lazy"
                           decoding="async"
@@ -1267,7 +1263,7 @@ export default function App() {
                   </h2>
                   <p>
                     {home.intro_copy ||
-                      "Explore useful home and kitchen essentials, with Cash on Delivery and advance payment available across Pakistan."}
+                      "Explore home and kitchen essentials for cooking, organising and everyday living."}
                   </p>
                   <button
                     className="outline-button"
@@ -1502,7 +1498,7 @@ export default function App() {
                           aria-label={`Open KTrustmart on Instagram: home edit ${i + 1}`}
                         >
                           <img
-                            src={image}
+                            src={compactImage(image)}
                             alt={`KTrustmart home inspiration ${i + 1}`}
                             loading="lazy"
                             decoding="async"
@@ -1672,6 +1668,7 @@ export default function App() {
               >
                 SIGN OUT
               </button>
+              <AdminLink />
               <h2>Order history</h2>
               {account.orders.length ? (
                 account.orders.map((o) => (
@@ -1823,7 +1820,7 @@ export default function App() {
         <footer className="demo-footer">
           <div className="footer-brand">{wordmark}</div>
           <p>
-            Design demo · Sample prices only. Orders and payments are disabled.
+            Sample prices only. Orders and payments are disabled.
           </p>
           <nav aria-label="Demo navigation">
             <button onClick={() => go("home")}>Home</button>
@@ -1910,7 +1907,7 @@ export default function App() {
                     <span>Subtotal</span>
                     <b>{money(subtotal)}</b>
                   </div>
-                  {!showcase && (
+                  {salesOpen && (
                     <>
                       <div className="totals">
                         <span>Delivery</span>
@@ -1922,10 +1919,9 @@ export default function App() {
                       </div>
                     </>
                   )}
-                  {showcase ? (
+                  {!salesOpen ? (
                     <div className="preview-note">
-                      This bag is saved on this device only. Orders and payments
-                      are disabled.
+                      Checkout is closed. You can save items in your bag for later.
                       <button onClick={() => setCartOpen(false)}>
                         Continue browsing
                       </button>
@@ -2302,6 +2298,7 @@ export default function App() {
                 New here? Create an account
               </button>
             )}
+            {authMode === "login" && <AdminLink />}
             {authMode === "register" && (
               <button
                 className="switch-auth"

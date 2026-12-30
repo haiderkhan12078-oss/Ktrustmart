@@ -37,7 +37,7 @@ def image_path(photo_id, fallback=""):
 def store_image(request, pk):
     photo = get_object_or_404(StoreImage, pk=pk)
     result = HttpResponse(bytes(photo.data), content_type=photo.mime)
-    result["Cache-Control"] = "public, max-age=86400"
+    result["Cache-Control"] = "public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600"
     return result
 
 
@@ -94,9 +94,23 @@ def storefront(request):
             "image": image_path(block.photo_id, block.image_url), "slot": block.default_photo,
             "category": block.category.slug if block.category else "",
         })
+    if not settings.SALES_ENABLED:
+        browsing = {
+            "Pay your way": ("Save favourites", "Use the heart on a product to save it on this device."),
+            "Order updates": ("Pick up where you left off", "Sign in to keep your shopping bag across devices."),
+            "What are the delivery charges?": ("Can I order now?", "Checkout is closed. No orders or payments are being taken."),
+            "How long does delivery take?": ("How do I find a product?", "Use search or browse by room and category."),
+            "Is Cash on Delivery available?": ("Can I save my bag?", "Sign in to keep your bag across devices."),
+            "How will my order be confirmed?": ("How can I reset my password?", "Choose Forgot your password at login to receive an email code."),
+            "How can I track my order?": ("How do I get help?", "Use the contact links in the menu to reach us."),
+        }
+        for block in blocks.get("promise", []) + blocks.get("faq", []):
+            if block["title"] in browsing:
+                block["title"], block["body"] = browsing[block["title"]]
     methods = list(PaymentMethod.objects.filter(is_active=True).values(
         "id", "name", "kind", "account_title", "account_number", "instructions", "requires_reference"))
-    return JsonResponse({"payment_methods": methods, "blocks": blocks, "store": {"name": profile.name, "tagline": profile.tagline,
+    return JsonResponse({"sales_enabled": settings.SALES_ENABLED,
+                         "payment_methods": methods if settings.SALES_ENABLED else [], "blocks": blocks, "store": {"name": profile.name, "tagline": profile.tagline,
                                     "homepage": profile.homepage, "logo": image_path(profile.logo_id),
                                     "header_color": profile.header_color, "footer_color": profile.footer_color,
                                     "text_color": profile.text_color, "facebook": profile.facebook_url,
@@ -107,7 +121,7 @@ def storefront(request):
                                     "whatsapp": profile.whatsapp, "instagram": profile.instagram_url,
                                     "tiktok": profile.tiktok_url, "delivery_fee": str(profile.delivery_fee),
                                     "free_delivery_from": str(profile.free_delivery_from or ""),
-                                    "advance_note": profile.advance_payment_note},
+                                    "advance_note": profile.advance_payment_note if settings.SALES_ENABLED else ""},
                          "categories": [{"id": c.pk, "name": c.name, "slug": c.slug, "icon": c.icon, "image": image_path(c.photo_id, c.image_url)} for c in categories],
                          "products": rows,
                          "next_price_change": next_change.isoformat() if next_change else None,
@@ -406,6 +420,8 @@ def admin_report(request):
 
 @require_POST
 def place_order(request):
+    if not settings.SALES_ENABLED:
+        return JsonResponse({"error": "Checkout is closed."}, status=403)
     try:
         data = read_json(request)
         items = data.get("items", [])

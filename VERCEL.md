@@ -2,11 +2,11 @@
 
 ## Current non-commercial demo
 
-The checked-in `vercel.json` builds only the static React preview. Admin, authentication, order submission, payments and database access are intentionally absent from this build. The gallery, filters, favourites, gift finder and demo bag run in the browser. Updates to Django or Neon do not publish inventory into this demo.
+The checked-in `vercel.json` builds React and Django. The store uses Neon for its catalogue and accounts. Keep `STORE_SALES_ENABLED` unset or set to `0` on Vercel for testing. The owner can edit the catalogue and payment methods. Public checkout and payment details stay disabled.
 
 ## Future full store
 
-After obtaining a commercial plan and confirming the owner, catalogue, delivery, payments, and email settings, test the full stack on a separate branch with `vercel.store.json` copied to `vercel.json`. Keep the demo on main until the preview is approved. The following steps apply to that Django configuration.
+Only after obtaining commercial hosting and confirming the owner, catalogue, delivery, payments and email settings, test checkout with `STORE_SALES_ENABLED=1` in an isolated environment before enabling it in production. Retire sample products first. Keep both settings and data separate across environments.
 
 Use the existing **ktrustmart** project to keep its domains. The release ZIP contains source files. Extract it before using Git or the CLI. Keep the folder containing `manage.py` as the project root. Do not mix this release with the old Node entry point or its build configuration.
 
@@ -29,7 +29,7 @@ Create the owner only once per new database. Enter the password privately at the
 
 ## Verify before switching the domain
 
-Apply migration 0006 before routing traffic to this revision. It creates the shared request counters. Confirm the deployment sees the expected client address, especially if using a separate proxy.
+Apply migrations through 0007 before routing traffic. These include shared request counters and payment methods. Confirm the deployment sees the expected client address, especially if using a separate proxy.
 
 Admin sessions expire after 30 minutes without admin requests. Each network address gets 10 admin login submissions and 30 shop login submissions per ten minutes. Email code requests also have an hourly allowance of six submissions per email. Successful submissions count. Customers sharing an address share the network allowance. A temporary limit response includes a retry delay.
 

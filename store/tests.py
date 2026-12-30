@@ -27,6 +27,17 @@ class StoreTests(TestCase):
             name="Tray", slug="tray", sku="T01", price=Decimal("600.00"),
             stock=3, category=Category.objects.first())
 
+    @override_settings(SALES_ENABLED=False)
+    def test_browsing_without_sales(self):
+        body = self.client.get("/api/store/").json()
+        self.assertFalse(body["sales_enabled"])
+        self.assertEqual(body["payment_methods"], [])
+        self.assertEqual(body["store"]["advance_note"], "")
+        self.assertTrue(body["products"])
+        response = self.client.post("/api/orders/", {}, content_type="application/json")
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Order.objects.exists())
+
     def test_email_passcode_cards(self):
         for purpose, email, heading in [
             ("register", "new@example.invalid", "Verify your email"),

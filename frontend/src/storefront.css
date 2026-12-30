@@ -986,47 +986,35 @@ svg {
   }
 }
 
-.site-header .admin-shortcut {
-  display: inline-flex;
+.profile-admin {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  gap: 7px;
-  padding: 0 12px;
+  gap: 10px;
+  min-height: 50px;
+  margin-top: 16px;
+  padding: 10px 15px;
+  border: 1px solid #e5d7be;
+  border-radius: 9px;
+  background: #faf7f1;
+  color: #694d20;
   font-size: 16px;
   font-weight: 600;
-  color: inherit;
   text-decoration: none;
-  border-radius: 24px;
-  transition: background-color .2s ease, color .2s ease;
+  transition: background-color .2s ease, border-color .2s ease;
 }
-.site-header .admin-shortcut svg {
-  width: 26px;
-  height: 26px;
-  stroke-width: 1.65;
-  color: var(--bronze);
+.profile-admin svg:last-child {
+  margin-left: auto;
   transition: transform .2s ease;
 }
-.site-header .admin-shortcut:is(:hover, :focus-visible) {
-  background: #f8f4ed;
-  color: #735426;
+.profile-admin:is(:hover, :focus-visible) {
+  border-color: #ad8445;
+  background: #f5ecdb;
 }
-.site-header .admin-shortcut:is(:hover, :focus-visible) svg {
-  transform: translateY(-2px);
+.profile-admin:is(:hover, :focus-visible) svg:last-child {
+  transform: translateX(3px);
 }
-.main-nav.menu-open .menu-admin {
-  margin-top: 12px;
-  border-top: 1px solid var(--line);
-  font-weight: 600;
-}
-@media (max-width: 960px) {
-  .site-header .admin-shortcut { padding: 0; }
-  .site-header .admin-shortcut span { display: none; }
-}
-@media (max-width: 760px) {
-  .site-header .admin-shortcut { display: none; }
-}
+.account-page .profile-admin { max-width: 370px; }
+.auth-panel > .switch-auth + .switch-auth { margin-top: 2px; }
 .demo-footer {
   background: #191816;
   color: #fff;

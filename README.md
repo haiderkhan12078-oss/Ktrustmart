@@ -2,11 +2,11 @@
 
 React storefront + Django API + database, with Django Admin for the owner.
 
-## Public design demo
+## Non-commercial deployment
 
-The default Vercel configuration publishes only the React design preview. It uses 50 examples in `frontend/src/showcase.json` and stores the preview bag and saved items in the visitor's browser. The demo has no accounts, customer data, payment collection or order submission. Its data is separate from the Django database. Use `npm --prefix frontend ci` and `npm --prefix frontend run build:demo` to recreate the static site in `frontend/demo-dist`.
+Vercel runs Django and serves the React build. PostgreSQL stores the catalogue, customer accounts and saved bags. Open the profile icon and select **Admin panel** to manage the store with the owner account. On Vercel, checkout is closed by default. The server rejects orders and withholds payment instructions. Products with a `DEMO-` SKU are for testing only.
 
-The complete store runs locally with Django. For a future commercial release, follow [VERCEL.md](VERCEL.md).
+For deployment and future commercial release checks, see [VERCEL.md](VERCEL.md). The optional `npm --prefix frontend run build:demo` command creates an offline-style static showcase without the backend.
 
 ## Run on Windows from the full local folder
 

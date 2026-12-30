@@ -11,6 +11,10 @@ export const money = (value) =>
 export const imageFor = (p) =>
   p.image ||
   catalog["./catalog/" + p.photo + (Number(p.photo) >= 80 ? ".jpg" : ".webp")];
+export const compactImage = (src) =>
+  import.meta.env.PROD && src?.startsWith(import.meta.env.BASE_URL + "assets/") && /\.(jpg|webp)$/.test(src)
+    ? src + ".compact.webp"
+    : src;
 export function Photo({ src, alt, ...props }) {
   const [failed, fail] = useState(null);
   return src && failed !== src ? (
@@ -92,7 +96,7 @@ export function ProductCard({ item, onAdd, onSave, saved, onView }) {
         aria-label={"View " + item.name}
         onClick={() => onView(item)}
       >
-        <Photo loading="lazy" src={imageFor(item)} alt={item.name} />
+        <Photo loading="lazy" src={compactImage(imageFor(item))} alt={item.name} />
         {(item.preview || item.section === "new") && (
           <span className="product-ribbon">
             {item.preview ? "PREVIEW" : "NEW ARRIVAL"}
@@ -225,9 +229,15 @@ export function Carousel({ slides, kind, delay, children }) {
     };
   }, [visible, paused, reduce, hover, index, loaded.join()]);
   const hero = kind === "hero";
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (visible) setStarted(true);
+  }, [visible]);
   const photos = (
     <div className={hero ? "hero-photos" : "feature-image"} aria-hidden="true">
-      {slides.map(({ image }, i) => (
+      {slides.map(({ image }, i) => (hero || started) && (i === 0 || ready.length > 0) && (
+        <picture key={slides[i].id ?? i}>
+        <source media="(max-width: 760px)" srcSet={compactImage(image)} />
         <img
           key={slides[i].id ?? i}
           className={
@@ -246,7 +256,9 @@ export function Carousel({ slides, kind, delay, children }) {
             }
             setReady((old) => (old.includes(image) ? old : [...old, image]));
           }}
+          onError={() => setReady((old) => old.length ? old : ["failed"])}
         />
+        </picture>
       ))}
     </div>
   );
